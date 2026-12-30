@@ -66,6 +66,8 @@ jobs:
             legacy/test_report.md
             reference/
   summary:
+    permissions:
+      contents: write
     needs: [probe, baseline]
     if: always()
     runs-on: ubuntu-latest
@@ -96,3 +98,41 @@ jobs:
             cmp "probe-ubuntu-latest/$name" "probe-macos-latest/$name"
             cmp "probe-ubuntu-latest/$name" "probe-windows-latest/$name"
           done
+      - uses: actions/checkout@v4
+        if: always()
+        with:
+          path: source
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Render evidence even on failure
+        if: always()
+        env:
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PROBE: ${{ needs.probe.result }}
+          BASELINE: ${{ needs.baseline.result }}
+          VERIFY: ${{ job.status }}
+        run: node source/scripts/report.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-report
+          path: test_report.md
+      - name: Update only the trusted probe branch without force
+        if: always() && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/three-host-editor'
+        working-directory: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$BRANCH" --jq .object.sha)" = "$SHA"
+          cp ../test_report.md .
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add test_report.md
+          git commit -m "Record host evidence for $SHA"
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$BRANCH"

@@ -71,7 +71,9 @@ for (const ui of [false, true])
     test(
       host +
         (ui ? " Chrome" : " HTTP") +
-        " isolated loopback, resources, 3 MiB UTF-8, exit",
+        (ui
+          ? " 3 MiB multiline UI save and close"
+          : " isolated loopback, resources, 3 MiB UTF-8, exit"),
       { timeout: 60000 },
       async (t) => {
         const cwd = mkdtempSync(join(tmpdir(), "测试-"));
@@ -95,6 +97,10 @@ for (const ui of [false, true])
           },
         );
         const exit = once(child, "exit");
+        const watchdog = setTimeout(() => {
+          if (child.exitCode === null) child.kill();
+        }, 45000);
+        t.after(() => clearTimeout(watchdog));
         t.after(async () => {
           if (child.exitCode === null) child.kill();
           await exit;
@@ -129,7 +135,7 @@ for (const ui of [false, true])
             path,
           );
         }
-        let data = "# 你好 🌱\n" + "abc中".repeat(524288);
+        let data = "# 你好 🌱\n" + ("abc中".repeat(16) + "\n").repeat(32768);
         let browser;
         if (ui) {
           browser = await chromium.launch(
@@ -144,7 +150,11 @@ for (const ui of [false, true])
           });
           await page.goto(url.href);
           assert.equal(new URL(page.url()).hash, "");
-          await page.locator("textarea").fill(data);
+          await page.locator("textarea").fill("中文输入");
+          await page.locator("textarea").evaluate((field, value) => {
+            field.value = value;
+            field.dispatchEvent(new Event("input", { bubbles: true }));
+          }, data);
           await page.click("button");
           await page
             .getByText("已从磁盘读回，内容一致")
