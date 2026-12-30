@@ -1,32 +1,10 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-
-// Extracted from the verified cscript artifact of Actions 52702320436.
-// Compare the canonical JSON so Git line-ending conversion is harmless.
-export function components() {
-  const values:Record<string,string> = JSON.parse(
-    readFileSync(new URL("./scripts/com-amd64.json", import.meta.url), "utf8"),
-  );
-  if (
-    createHash("sha256").update(JSON.stringify(values)).digest("hex") !==
-    "8824ae8bdcd159bf20d04e3b8a699067e8295b61d4cc42e60abc65d6a43b688b"
-  )
-    throw Error("COM integrity check failed: restore scripts/com-amd64.json");
-  for (const name of ["WshHttpServer.dll", "WshHttpServer.core.dll"]) {
-    const pe = Buffer.from(values[name], "base64");
-    const offset = pe.readUInt32LE(60);
-    if (
-      pe.toString("ascii", 0, 2) !== "MZ" ||
-      pe.readUInt32LE(offset) !== 0x4550 ||
-      pe.readUInt16LE(offset + 4) !== 0x8664
-    )
-      throw Error("Wrong COM architecture: " + name);
-  }
-  return values;
-}
 import {build} from 'esbuild';
 import ts from 'typescript';
 import {parse} from 'acorn';
+import { readFileSync } from "node:fs";
+
+import {WSH_HTTP_CSHARP_SOURCE,buildWshHttpIlSource,buildWshHttpManifest,type WshArch} from './src/adapters/activex-http.ts';
 import {mkdirSync,writeFileSync,chmodSync,rmSync} from 'node:fs';
 import {createApplication} from './src/hosts/node.ts';
 import {materializeBytes} from './src/ports/file-port.ts';
@@ -48,13 +26,17 @@ async function bundle(name:string){
  return result.outputFiles[0].text;
 }
 const service=prefix+await bundle('jxa')+'\nfunction run(argv){return AirJxa.run(argv)}\n';
-const native=components();
-const id=createHash('sha256').update(JSON.stringify(native)).digest('hex').slice(0,20);
+// Hash the exact templates here so classic JScript needs no crypto library.
+function cacheId(arch:WshArch){
+ const sources=[WSH_HTTP_CSHARP_SOURCE,buildWshHttpIlSource(arch),buildWshHttpManifest(arch)];
+ return createHash('sha256').update(sources.join('\n')).digest('hex');
+}
+const cacheIds={amd64:cacheId('amd64'),x86:cacheId('x86')};
 const wsh=ts.transpileModule(await bundle('wsh'),{compilerOptions:{target:ts.ScriptTarget.ES5,removeComments:true}}).outputText;
 parse(wsh,{ecmaVersion:3});
 if(/[^\x00-\x7f]|Object\.(defineProperty|create)|\bPromise\b/.test(wsh))throw Error('WSH incompatible');
 const legacy=readFileSync('src/hosts/wsh-legacy.js','utf8');
-const windows=legacy+'\nvar COMPONENTS='+JSON.stringify(native)+',CACHE_ID="'+id+'";\n'+prefix+wsh;
+const windows=legacy+'\nvar CACHE_IDS='+JSON.stringify(cacheIds)+';\n'+prefix+wsh;
 const action='var SERVICE='+JSON.stringify(service)+';\n'+ts.transpileModule(
  runAction.toString().replace('function runAction','function run'),{compilerOptions:{target:ts.ScriptTarget.ES2018}}).outputText;
 mkdirSync('dist',{recursive:true});

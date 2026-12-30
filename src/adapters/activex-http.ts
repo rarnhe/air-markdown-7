@@ -1,3 +1,6 @@
+import type { ApplicationFactory } from "../ports/http-port.ts";
+declare const ActiveXObject: any, WScript: any;
+
 /**
  * Strict C# 5.0 and CIL templates for .NET Framework 4.x (csc.exe + ilasm.exe),
  * compiled on first HTTP launch and cached by SHA-256 under %LOCALAPPDATA%.
@@ -856,3 +859,120 @@ export const WSH_HTTP_CSHARP_SOURCE = [
  '}',
  ''
 ].join('\r\n');
+
+export function serveRegFreeHttp(
+  create: ApplicationFactory,
+  probe: boolean,
+  cacheIds: Record<WshArch,string>,
+) {
+  const shell = new ActiveXObject("WScript.Shell");
+  const fs = new ActiveXObject("Scripting.FileSystemObject");
+  const arch = String(shell.ExpandEnvironmentStrings("%PROCESSOR_ARCHITECTURE%")).toLowerCase();
+  if (arch !== "amd64" && arch !== "x86") throw Error("Unsupported WSH architecture: " + arch);
+  const ctx = new ActiveXObject("Microsoft.Windows.ActCtx");
+  ctx.Manifest = compileManifest(fs, shell, arch, cacheIds[arch]);
+  const server = ctx.CreateObject(WSH_HTTP_PROGID);
+  try {
+    server.Start("http://127.0.0.1:0/");
+    const port = Number(server.BoundPort);
+    if (!server.IsRunning || !(port >= 1 && port <= 65535 && port % 1 === 0))
+      throw Error("HTTP_LISTEN_FAILED");
+    const host = "127.0.0.1:" + port;
+    const token = String(new ActiveXObject("Scriptlet.TypeLib").Guid).slice(1, 37);
+    if (token.length !== 36) throw Error("GUID");
+    const app = create(host, token);
+    const url = "http://" + host + "/#" + token;
+    if (probe) WScript.Echo(url);
+    else shell.Run(url);
+    while (server.IsRunning && !app.expired()) {
+      const r = server.NextRequest(200);
+      if (!r) continue;
+      const out = app.handle({
+        method: String(r.Method),
+        host: String(r.Host),
+        origin: String(r.Origin),
+        path: String(r.RawUrl),
+        body: String(r.Body),
+        byteLength: Number(r.BodyLength),
+      });
+      if (out.binary)
+        r.SendBase64(
+          out.status,
+          out.data,
+          out.mime,
+          "Cache-Control: no-store\r\n",
+        );
+      else
+        r.SendText(
+          out.status,
+          out.data,
+          out.mime,
+          "Cache-Control: no-store\r\n",
+        );
+    }
+  } finally {
+    server.Stop();
+  }
+}
+
+function compileManifest(fs:any, shell:any, arch:WshArch, id:string):string {
+  const root = shell.ExpandEnvironmentStrings("%LOCALAPPDATA%");
+  const dir = fs.BuildPath(root, "AirMarkdown7-COM-" + arch + "-" + id);
+  const manifest = "WshHttpServer.manifest";
+  const core = "WshHttpServer.core.dll";
+  const shim = "WshHttpServer.dll";
+  const path = fs.BuildPath(dir, manifest);
+  const xml = buildWshHttpManifest(arch);
+
+  function ready():boolean {
+    if (!fs.FolderExists(dir)) return false;
+    if (fs.GetFolder(dir).Attributes & 1024) throw Error("CACHE_LINK");
+    for (const name of [manifest, core, shim]) {
+      const file = fs.BuildPath(dir, name);
+      if (!fs.FileExists(file) || (fs.GetFile(file).Attributes & 1024))
+        throw Error("Invalid COM cache file: " + file);
+    }
+    const reader = fs.OpenTextFile(path, 1);
+    try {
+      if (String(reader.ReadAll()) !== xml) throw Error("Invalid COM manifest");
+    } finally { reader.Close(); }
+    return true;
+  }
+  if (ready()) return path;
+
+  const x64 = arch === "amd64";
+  const framework = fs.BuildPath(shell.ExpandEnvironmentStrings("%SystemRoot%"),
+    "Microsoft.NET\\Framework" + (x64 ? "64" : "") + "\\v4.0.30319");
+  const tmp = fs.BuildPath(root, fs.GetTempName());
+  function write(name:string, source:string) {
+    const file = fs.CreateTextFile(fs.BuildPath(tmp, name), false, false);
+    try { file.Write(source); } finally { file.Close(); }
+  }
+  function compile(tool:string, flags:string, input:string, output:string) {
+    const exe = fs.BuildPath(framework, tool);
+    if (!fs.FileExists(exe)) throw Error(".NET Framework 4.x compiler missing: " + exe);
+    const target = fs.BuildPath(tmp, output);
+    const cmd = '"' + exe + '" ' + flags + ' /out:"' + target + '" "' + fs.BuildPath(tmp, input) + '"';
+    const status = shell.Run(cmd, 0, true);
+    if (status !== 0 || !fs.FileExists(target))
+      throw Error(tool + " failed (exit " + status + ") compiling " + input);
+  }
+
+  // Publish the complete bundle in one rename, even on simultaneous first launches.
+  fs.CreateFolder(tmp);
+  try {
+    write(manifest, xml);
+    write("WshHttpServer.cs", WSH_HTTP_CSHARP_SOURCE);
+    write("WshHttpServer.il", buildWshHttpIlSource(arch));
+    compile("csc.exe", "/noconfig /nologo /optimize+ /target:library /r:System.dll /platform:" +
+      (x64 ? "x64" : "x86"), "WshHttpServer.cs", core);
+    compile("ilasm.exe", "/nologo /quiet /dll" + (x64 ? " /pe64 /x64" : ""), "WshHttpServer.il", shim);
+    fs.DeleteFile(fs.BuildPath(tmp, "WshHttpServer.cs"));
+    fs.DeleteFile(fs.BuildPath(tmp, "WshHttpServer.il"));
+    try { fs.MoveFolder(tmp, dir); }
+    catch (e) { if (!ready()) throw e; }
+    return path;
+  } finally {
+    if (fs.FolderExists(tmp)) fs.DeleteFolder(tmp, true);
+  }
+}
