@@ -1,3 +1,4 @@
+import { chromium } from "playwright-core";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -65,92 +66,118 @@ test("session, origin, host, expiry, cancellation and failure", () => {
 const hosts = ["node"];
 if (process.platform === "win32") hosts.push("cscript");
 if (process.platform === "darwin") hosts.push("osascript", "automator");
-for (const host of hosts)
-  test(
-    host + " isolated loopback, resources, 3 MiB UTF-8, exit",
-    { timeout: 60000 },
-    async (t) => {
-      const cwd = mkdtempSync(join(tmpdir(), "测试-"));
-      const file = "markdown-editor_" + host + ".js";
-      if (host !== "node") copyFileSync("dist/" + file, join(cwd, file));
-      const child = spawn(
-        host === "node"
-          ? process.execPath
-          : host === "automator"
-            ? "osascript"
-            : host,
-        host === "node"
-          ? [resolve("src/host/node.ts"), "--probe"]
-          : host === "cscript"
-            ? ["//Nologo", file, "--probe"]
-            : ["-l", "JavaScript", file, "--probe"],
-        {
-          cwd,
-          env: { ...process.env, AIR_MD_PROBE: "1" },
-          stdio: ["ignore", "pipe", "inherit"],
-        },
-      );
-      const exit = once(child, "exit");
-      t.after(async () => {
-        if (child.exitCode === null) child.kill();
-        await exit;
-        rmSync(cwd, { recursive: true, force: true });
-      });
-      const lines = createInterface({ input: child.stdout });
-      const [line] = await Promise.race([
-        once(lines, "line"),
-        exit.then(() => {
-          throw Error("startup failed");
-        }),
-      ]);
-      assert.match(line, /^http:\/\/127\.0\.0\.1:\d+\/#/);
-      const url = new URL(line);
-      if (host === "automator") assert.equal((await exit)[0], 0);
-      const get = (path) => fetch(url.origin + path);
-      const post = (action, data = "") =>
-        fetch(url.origin + "/v1/" + action, {
-          method: "POST",
-          headers: { Origin: url.origin },
-          body: url.hash.slice(1) + "\n" + data,
-        });
-      assert.equal(await (await get("/ready")).text(), "v1");
-      assert.equal((await get("/package.json")).status, 404);
-      for (const [path, asset] of Object.entries(await resources())) {
-        const r = await get(path);
-        assert.equal(r.headers.get("content-type"), asset.mime);
-        assert.ok(
-          Buffer.from(await r.arrayBuffer()).equals(
-            Buffer.from(asset.data, asset.binary ? "base64" : "utf8"),
-          ),
-          path,
+for (const ui of [false, true])
+  for (const host of hosts)
+    test(
+      host +
+        (ui ? " Chrome" : " HTTP") +
+        " isolated loopback, resources, 3 MiB UTF-8, exit",
+      { timeout: 60000 },
+      async (t) => {
+        const cwd = mkdtempSync(join(tmpdir(), "测试-"));
+        const file = "markdown-editor_" + host + ".js";
+        if (host !== "node") copyFileSync("dist/" + file, join(cwd, file));
+        const child = spawn(
+          host === "node"
+            ? process.execPath
+            : host === "automator"
+              ? "osascript"
+              : host,
+          host === "node"
+            ? [resolve("src/host/node.ts"), "--probe"]
+            : host === "cscript"
+              ? ["//Nologo", file, "--probe"]
+              : ["-l", "JavaScript", file, "--probe"],
+          {
+            cwd,
+            env: { ...process.env, AIR_MD_PROBE: "1" },
+            stdio: ["ignore", "pipe", "inherit"],
+          },
         );
-      }
-      assert.equal((await post("open")).status, 200);
-      assert.equal((await post("select")).status, 200);
-      const data = "# 你好 🌱\r\n" + "abc中".repeat(524288);
-      const result = await post("create", data);
-      assert.equal(result.status, 200);
-      assert.ok((await result.text()) === data);
-      assert.equal((await post("create", "again")).status, 409);
-      const files = readdirSync(cwd).filter((f) => f !== file);
-      assert.equal(files.length, 1);
-      assert.match(files[0], /^验证-\d+.md$/);
-      assert.ok(readFileSync(join(cwd, files[0]), "utf8") === data);
-      assert.equal((await post("close")).status, 200);
-      assert.equal((await exit)[0], 0);
-      if (host === "automator") {
-        const until = Date.now() + 5000;
-        while (Date.now() < until) {
-          try {
-            await get("/ready");
-          } catch {
-            break;
-          }
-          await new Promise((r) => setTimeout(r, 100));
+        const exit = once(child, "exit");
+        t.after(async () => {
+          if (child.exitCode === null) child.kill();
+          await exit;
+          rmSync(cwd, { recursive: true, force: true });
+        });
+        const lines = createInterface({ input: child.stdout });
+        const [line] = await Promise.race([
+          once(lines, "line"),
+          exit.then(() => {
+            throw Error("startup failed");
+          }),
+        ]);
+        assert.match(line, /^http:\/\/127\.0\.0\.1:\d+\/#/);
+        const url = new URL(line);
+        if (host === "automator") assert.equal((await exit)[0], 0);
+        const get = (path) => fetch(url.origin + path);
+        const post = (action, data = "") =>
+          fetch(url.origin + "/v1/" + action, {
+            method: "POST",
+            headers: { Origin: url.origin },
+            body: url.hash.slice(1) + "\n" + data,
+          });
+        assert.equal(await (await get("/ready")).text(), "v1");
+        assert.equal((await get("/package.json")).status, 404);
+        for (const [path, asset] of Object.entries(await resources())) {
+          const r = await get(path);
+          assert.equal(r.headers.get("content-type"), asset.mime);
+          assert.ok(
+            Buffer.from(await r.arrayBuffer()).equals(
+              Buffer.from(asset.data, asset.binary ? "base64" : "utf8"),
+            ),
+            path,
+          );
         }
-      }
-      const listener = createServer().listen(Number(url.port), "127.0.0.1");
-      await once(listener, "listening");
-      listener.close();
-    },
-  );
+        let data = "# 你好 🌱\n" + "abc中".repeat(524288);
+        let browser;
+        if (ui) {
+          browser = await chromium.launch(
+            process.env.CHROME_PATH
+              ? { executablePath: process.env.CHROME_PATH }
+              : { channel: "chrome" },
+          );
+          t.after(() => browser.close());
+          const page = await browser.newPage();
+          await page.addInitScript(() => {
+            delete window.showDirectoryPicker;
+          });
+          await page.goto(url.href);
+          assert.equal(new URL(page.url()).hash, "");
+          await page.locator("textarea").fill(data);
+          await page.click("button");
+          await page
+            .getByText("已从磁盘读回，内容一致")
+            .waitFor({ timeout: 15000 });
+          await page.goto("about:blank");
+        } else {
+          assert.equal((await post("open")).status, 200);
+          assert.equal((await post("select")).status, 200);
+          data = "# 你好 🌱\r\n" + "abc中".repeat(524288);
+          const result = await post("create", data);
+          assert.equal(result.status, 200);
+          assert.ok((await result.text()) === data);
+          assert.equal((await post("create", "again")).status, 409);
+        }
+        const files = readdirSync(cwd).filter((f) => f !== file);
+        assert.equal(files.length, 1);
+        assert.match(files[0], /^验证-\d+.md$/);
+        assert.ok(readFileSync(join(cwd, files[0]), "utf8") === data);
+        if (!ui) assert.equal((await post("close")).status, 200);
+        assert.equal((await exit)[0], 0);
+        if (host === "automator") {
+          const until = Date.now() + 5000;
+          while (Date.now() < until) {
+            try {
+              await get("/ready");
+            } catch {
+              break;
+            }
+            await new Promise((r) => setTimeout(r, 100));
+          }
+        }
+        const listener = createServer().listen(Number(url.port), "127.0.0.1");
+        await once(listener, "listening");
+        listener.close();
+      },
+    );

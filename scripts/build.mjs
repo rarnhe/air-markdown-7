@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { build } from "esbuild";
 import ts from "typescript";
 import { parse } from "acorn";
@@ -37,9 +38,16 @@ save(
     "\nfunction run(input,parameters){return editor.run(input,parameters)}",
 );
 const windows = process.platform === "win32";
+const binaries = windows ? await components() : {};
 const code = await compile("wsh", {
   ASSETS: ascii(assets),
-  COMPONENTS: ascii(windows ? await components() : {}),
+  COMPONENTS: ascii(binaries),
+  CACHE_ID: ascii(
+    createHash("sha256")
+      .update(JSON.stringify(binaries))
+      .digest("hex")
+      .slice(0, 20),
+  ),
 });
 const legacy = ts.transpileModule(code, {
   compilerOptions: { target: ts.ScriptTarget.ES5, removeComments: true },

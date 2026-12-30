@@ -13,9 +13,11 @@ export const storage: StoragePort = {
       ).trimEnd();
     if (process.platform === "win32")
       return execFileSync(
-        "mshta.exe",
+        "cscript.exe",
         [
-          'javascript:var f=new ActiveXObject("Shell.Application").BrowseForFolder(0,"Markdown",1);if(f)new ActiveXObject("Scripting.FileSystemObject").GetStandardStream(1,true).Write(f.Self.Path);close()',
+          "//Nologo",
+          "//U",
+          join(import.meta.dirname, "../../scripts/select-folder.js"),
         ],
         { encoding: "utf16le" },
       ).replace(/^\uFEFF/, "");

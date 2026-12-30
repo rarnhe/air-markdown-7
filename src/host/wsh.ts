@@ -1,6 +1,7 @@
 import { service } from "../core/server.ts";
 import type { Resources } from "../port/http.ts";
 declare const ActiveXObject: any,
+  CACHE_ID: string,
   WScript: any,
   ASSETS: Resources,
   COMPONENTS: Record<string, string>;
@@ -16,7 +17,7 @@ function prepare() {
     throw Error("Use 64-bit cscript (AMD64)");
   const dir = fs.BuildPath(
     shell.ExpandEnvironmentStrings("%LOCALAPPDATA%"),
-    "AirMarkdown7-COM-v1",
+    "AirMarkdown7-COM-" + CACHE_ID,
   );
   if (!fs.FolderExists(dir)) fs.CreateFolder(dir);
   if (fs.GetFolder(dir).Attributes & 1024) throw Error("CACHE_LINK");
