@@ -1,29 +1,31 @@
-# 三宿主可行性报告
+# 三宿主分层与契约报告
 
-源码 9599c6259b13161b24e394432635dc70538b9702 · [Actions 与附件](https://github.com/rarnhe/air-markdown-7/actions/runs/52699078805)
+源码 5e8de9bdd7dc41b4efa34cd4b876e7063234a58d · [Actions 与附件](https://github.com/rarnhe/air-markdown-7/actions/runs/52702320436)
 
-宿主原型自动检查 **通过**。完整编辑器双轨验收和发布均未通过。性能尚未校准。
+阶段 2 分层及宿主自动检查 **通过**。完整编辑器双轨验收和发布均未通过。性能尚未校准。
 
 ## 基线
 
 旧版任务状态 success。[173 条断言去向](tests/baseline.md)。旧版复跑、离线截图、动作清单、HTML 和 Word 样本见 reference 附件。尚未在新编辑器复跑。
 
-## 本轮原型
+## 阶段 2
+
+tests/architecture.mjs 检查依赖、平台和迁移清单，tests/contracts.mjs 检查凭据、授权、超时、写入故障和拒绝覆盖。tests/probe.mjs 运行真实宿主。各系统均包含同一套通用测试。
 
 | 环境 | 通过 | 失败 | 跳过 |
 | --- | --- | --- | --- |
-| Ubuntu | 3 | 0 | 0 |
-| Windows | 5 | 0 | 0 |
-| macOS | 7 | 0 | 0 |
+| Ubuntu | 33 | 0 | 0 |
+| Windows | 35 | 0 | 0 |
+| macOS | 37 | 0 | 0 |
 
 tests/probe.mjs 使用约 3 MiB 的 HTTP 样本和约 3 MiB 的分行浏览器样本。Chrome 先填入短文，再通过 DOM 设值，实际点击保存。此前单行 3 MiB 的 Playwright fill 超时，未解决，不能据此判定大文档输入性能通过。Node 在三个系统运行，Windows 加测 cscript，macOS 加测 osascript 和 Automator 脚本。HTTP 与 Chrome 分别启动独立实例。探针使用测试目录，跳过系统选择器。真实桌面、普通用户权限、工作流保存重开、断网和只读目录尚未签收。
 
 ## Windows 构建产物 SHA-256
 
 ```text
-b52308d24440e4a7120c24eb1985a5b3b7eafb113f073a108cff0a3d20116c4c  dist/markdown-editor_automator.js
-791850a3a217f363ffb629654851358dafa98aa6b374523d7b642e267efb3aba  dist/markdown-editor_cscript.js
-a329c952e9bc40e9c3ccedbfc6320f4fa77cb8eb737e3eb178ab2a3f34860079  dist/markdown-editor_osascript.js
+d770618fe69278d6d12d2823d12a83076c5ca6203ab4cc5aaca482a91a40ab08  dist/markdown-editor_automator.js
+3c74bf44dec0f424508ecf0f53a68f21c8511ebdc701e267a0c5667d8a7745ec  dist/markdown-editor_cscript.js
+c8edcede015f05cf7a25bd7a8b89870e3144d22fdba0397c126e6d9dcf88e764  dist/markdown-editor_osascript.js
 ```
 
 ## 完整验收
