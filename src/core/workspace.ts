@@ -1,5 +1,7 @@
+// @ts-nocheck
+// Transitional classic browser script: editor state and DOM globals still live in index.html.
 // The browser supplies only the filename, never a trusted absolute Documents path.
-function localFolderName(url) {
+function localFolderName(url: Location | URL) {
   if (url.protocol !== 'file:') return '';
   try {
     const file = decodeURIComponent(url.pathname.split('/').pop());
@@ -8,7 +10,7 @@ function localFolderName(url) {
   } catch { return ''; }
 }
 
-async function resolveDefaultDirectory(parent,name,ask) {
+async function resolveDefaultDirectory(parent: FileSystemDirectoryHandle, name: string, ask: (path: string) => boolean) {
   if (parent.name === name) return parent;
   try { return await parent.getDirectoryHandle(name); }
   catch (e) {
@@ -845,4 +847,27 @@ function createFolderEditor() {
     newDocument:()=>askName(),
     importFile:(file,handle)=>run(async()=>{await flush();detach();loadFile(file,handle);})
   };
+}
+
+
+// The original standalone build already embeds KaTeX. On the Node host,
+// request only the export dependency payload, and keep the result portable.
+async function prepareOfflineHtmlExport(html: string): Promise<string> {
+  if (!document.querySelector('meta[name="markdown-editor-node"]')) return html;
+  const response = await fetch('/export-katex.json');
+  if (!response.ok) throw Error('Export resources unavailable');
+  const resources = await response.json() as {css: string; scripts: string[]};
+  const cdn = 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/';
+  const css = '<link rel="stylesheet" href="'+cdn+'katex.min.css">';
+  const script = (name: string) => '<scr'+'ipt src="'+cdn+name+'">'+'</scr'+'ipt>';
+  const safe = (code: string) => code.replace(/<\/script/gi,'<\\/script');
+  for (const [anchor, value] of [
+    [css,'<style>'+resources.css+'</style>'],
+    [script('katex.min.js'),'<script>'+safe(resources.scripts[0])+'</scr'+'ipt>'],
+    [script('contrib/auto-render.min.js'),'<script>'+safe(resources.scripts[1])+'</scr'+'ipt>']
+  ]) {
+    if (!html.includes(anchor)) throw Error('Export resource anchor missing');
+    html = html.replace(anchor,()=>value);
+  }
+  return html;
 }

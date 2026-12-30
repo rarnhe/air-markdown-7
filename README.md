@@ -7,7 +7,7 @@
 **无需安装、无需账号、无需订阅；文档默认保存在本地。**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![纯前端](https://img.shields.io/badge/Architecture-Pure%20Frontend-success)](./assets/index.html)
+[![Node 24 MVP](https://img.shields.io/badge/Architecture-Node%2024%20MVP-success)](./src/hosts/node.ts)
 
 </div>
 
@@ -24,39 +24,31 @@
 - **图片处理**：支持拖放导入、剪贴板粘贴图片及 Base64 图片折叠显示。
 - **多格式导出**：支持 Markdown、HTML、Word、PDF 和 PNG。
 
-## 使用
+## 使用（Node.js 24 MVP）
 
-直接在浏览器中打开项目中的 `assets/index.html`。也可以在项目目录启动本地服务器：
+在项目根目录运行：
 
-```bash
-python -m http.server 8080
+```bat
+npm ci
+node src\hosts\node.ts
 ```
 
-然后访问 http://localhost:8080/assets/index.html。
+默认监听 `http://127.0.0.1:8787/` 并打开浏览器。使用 Chrome 或 Edge 以保留目录读写功能。Node 仅允许回环地址访问明确列出的资源，端口占用时明确报错，不会打开错误页面。按 Ctrl+C 停止服务；`--port 0` 可自动选择端口（不同端口的浏览器草稿和偏好相互独立），`--no-open` 不自动打开浏览器。
 
-## 构建单文件 HTML
+锁定依赖为 marked@15.0.12、katex@0.16.9、mermaid@10.9.3、dom-to-image-more@3.5.0。首次安装依赖需要 npm registry 或已缓存依赖。之后启动、构建、Markdown、公式字体及 Mermaid 全部使用本地依赖，不在运行阶段下载 CDN 或 GitHub 文件。外部图片链接仍由浏览器按原行为加载。
 
-源码使用独立文件维护，构建脚本会将依赖、样式和多语言字典内嵌，生成可离线使用的单文件版本 `dist/markdown-editor.html`。
+`assets/index.html` 保持原版页面主体，`src/core/i18n.ts` 和 `src/core/workspace.ts` 为旧浏览器脚本的唯一源码，Node 24 在内存中去除类型并按原来的 JS URL 提供服务。不要直接双击 `assets/index.html`。本轮保留原有十种语言、浏览器 File System Access/IndexedDB 以及原有交互逻辑；宿主文件接口先用于读取编辑器资源。后续再迁移工作区文件事务、跨端口恢复、租约自动退出、内联脚本及样式与双语精简。
 
-在仓库根目录执行：
+适配器/端口参考 `faci-not-fancy@b7726d2187712193e3c4a2c8dce4e296d242a0c5`，仅在指定文件中调整依赖。WSH/JXA 是后续打包的接线与传输适配器，本轮不提供原生可执行产物；WSH 免注册 COM 二进制的装配待后续验证，不引入 C# 服务实现。Git 不跟踪空目录，`src/shared` 暂不包含文件。旧工作区脚本与页面 DOM 共享大量全局状态，使用 `@ts-nocheck` 作为迁移过渡；宿主与端口开启严格类型检查。
 
-```bash
-set PATH=%PATH%;C:\Users\User\Projects\node-v26.15.0-win-x64
-npm install --prefix .build-deps --no-save --no-package-lock --ignore-scripts marked@15.0.12 katex@0.16.9 mermaid@10.9.3 dom-to-image-more@3.5.0
-node scripts/build-standalone.mjs .build-deps/node_modules
+## 构建单文件 HTML（兼容旧版）与测试
+
+```bat
+npm run build
+npm test
 ```
 
-构建完成后，直接分发或打开 `dist/markdown-editor.html` 即可。依赖安装在 `.build-deps`，不会修改项目的 `package.json` 或锁文件。
-
-## 测试
-
-运行不需要第三方依赖的 JavaScript 测试：
-
-```bash
-node tests/run_tests.mjs
-```
-
-GitHub Actions 会运行同一套测试、构建单文件 HTML，并生成 `test_report.md` 测试报告。
+旧版单文件 HTML 构建只为兼容和回归验证，Node 启动不依赖 `dist/markdown-editor.html`。Node 版导出的 HTML 文档在导出时内嵌 KaTeX 字体和脚本。GitHub Actions 在 Ubuntu 运行完整原有用例及真实 Chromium，并在 Windows/macOS 验证 Node CLI。汇总 `test_report.md` 记录同一源码 SHA 和三平台证据。真实桌面系统选择器和三原生宿主尚未签收。
 
 ## 开源协议
 

@@ -3557,7 +3557,14 @@ ${'</scr' + 'ipt>'}
 </body>
 </html>`;
 
-      const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+      let portableHtml;
+      try {
+        portableHtml = await prepareOfflineHtmlExport(fullHtml);
+      } catch (error) {
+        showToast(t('toastDiskSaveFailed', error.message || String(error)));
+        return;
+      }
+      const blob = new Blob([portableHtml], { type: 'text/html;charset=utf-8' });
       if (outputHandle) {
         try {
           await writeBlobToFileHandle(outputHandle, blob);

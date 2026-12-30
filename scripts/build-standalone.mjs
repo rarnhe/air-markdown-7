@@ -1,3 +1,4 @@
+import {compileBrowserScript} from '../src/adapters/node-fs.ts';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {join} from 'node:path';
 
@@ -42,7 +43,7 @@ for(const [id,url,path] of [
   ['offline-i18n','i18n.js',null]
 ]){
   const tag='<script src="'+url+'">';
-  const content=path?read(path):readFileSync('assets/i18n.js','utf8');
+  const content=path?read(path):compileBrowserScript('src/core/i18n.ts');
   replace(tag+'</script>','<script id="'+id+'">'+safe(content)+'</script>');
   if(id==='offline-katex'||id==='offline-katex-auto'){
     const closingPlaceholder=tag+String.fromCharCode(36)+"{'</scr' + 'ipt>'}";
@@ -50,7 +51,7 @@ for(const [id,url,path] of [
   }
 }
 
-replace('<script src="workspace.js"></script>', '<script id="offline-workspace">' + safe(readFileSync('assets/workspace.js','utf8')) + '</script>');
+replace('<script src="workspace.js"></script>', '<script id="offline-workspace">' + safe(compileBrowserScript('src/core/workspace.ts')) + '</script>');
 const licenses=['marked','katex','mermaid','dom-to-image-more'].map(name=>{
   for(const file of ['LICENSE','LICENSE.md','LICENSE.txt']){
     try{return name+'\n'+read(name+'/'+file);}catch{}

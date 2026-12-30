@@ -255,5 +255,6 @@ test('toolbar has no Markdown save/export commands; Ctrl+S is the only Markdown 
   assert.match(html,/function exportWord\(\)[\s\S]*?pickExportFileHandle/);
   assert.match(html,/function exportHTML\(\)[\s\S]*?pickExportFileHandle/);
   assert.match(html,/async function downloadExportImage\(\)[\s\S]*?pickExportFileHandle/);
-  assert.equal(existsSync('package.json'),false,'must not introduce npm');
+  assert.match(html,/function writeBlobToFileHandle/);
+  assert.equal(existsSync('assets/workspace.js'),false,'workspace must have a single TS source');
 });

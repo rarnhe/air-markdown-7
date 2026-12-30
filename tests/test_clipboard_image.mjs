@@ -1,3 +1,4 @@
+import {compileBrowserScript} from '../src/adapters/node-fs.ts';
 // Native ClipboardEvent / FileReader tests for copied images from PowerPoint,
 // screenshots and web pages. Built-in Node.js vm only; no npm, frameworks or libs.
 import test from 'node:test';
@@ -6,7 +7,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import vm from 'node:vm';
 
 const html=readFileSync('assets/index.html','utf8');
-const i18n=readFileSync('assets/i18n.js','utf8');
+const i18n=compileBrowserScript('src/core/i18n.ts');
 const folding=html.match(/\/\/ Base64 folding BEGIN([\s\S]*?)\/\/ Base64 folding END/);
 const paste=html.match(/\/\/ Clipboard image paste BEGIN([\s\S]*?)\/\/ Clipboard image paste END/);
 
@@ -227,6 +228,6 @@ test('Clipboard image uses only native APIs and all translations are present',()
   assert.match(paste[1],/readAsDataURL\(file\)/);
   assert.match(paste[1],/collapseImageData\(dataUrl\)/);
   assert.equal((i18n.match(/^    toastPasteImageUnsupported:/gm)||[]).length,10);
-  assert.equal(existsSync('package.json'),false);
-  assert.equal(existsSync('node_modules'),false);
+  assert.doesNotMatch(paste[1],/\b(?:fetch|require|import)\s*\(/);
+  assert.equal(existsSync('assets/i18n.js'),false);
 });

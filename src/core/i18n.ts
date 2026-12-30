@@ -1,4 +1,5 @@
-const i18n = {
+// Classic browser script; preserve the original global dictionary.
+const i18n: Record<string, Record<string, string>> = {
   'zh-CN': {
     helpHtml: `<p>这是一个即开即用的浏览器 Markdown 编辑器：左侧写作，右侧实时预览。内容会自动保存在浏览器本地，下次打开自动恢复。</p>
 <p><b>开始写作</b></p>

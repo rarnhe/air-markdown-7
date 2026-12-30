@@ -1,9 +1,10 @@
+import {compileBrowserScript} from '../src/adapters/node-fs.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 
 const html = readFileSync('assets/index.html', 'utf8');
-const i18n = readFileSync('assets/i18n.js', 'utf8');
+const i18n = compileBrowserScript('src/core/i18n.ts');
 
 test('standalone HTML editor and companion i18n.js exist', () => {
   assert.match(html, /<textarea id="editor"/);
@@ -29,9 +30,14 @@ test('translations remain available in all 10 existing languages', () => {
   }
 });
 
-test('no npm toolchain or added runtime dependencies', () => {
-  assert.equal(existsSync('package.json'), false);
-  assert.equal(existsSync('node_modules'), false);
+test('Node MVP dependencies are pinned; legacy browser scripts have one TS source each', () => {
+  const pkg=JSON.parse(readFileSync('package.json','utf8'));
+  assert.deepEqual(pkg.dependencies,{'dom-to-image-more':'3.5.0',katex:'0.16.9',marked:'15.0.12',mermaid:'10.9.3'});
+  assert.ok(existsSync('package-lock.json'));
+  for(const name of ['i18n','workspace']){
+    assert.equal(existsSync('assets/'+name+'.js'), false);
+    assert.ok(existsSync('src/core/'+name+'.ts'));
+  }
 });
 
 import vm from 'node:vm';
@@ -369,7 +375,7 @@ test('Reading mode hides editing chrome and replaces Page Fullscreen', () => {
   assert.match(html,/\.app\.reading-mode \.outline-pane \{\s*position: absolute;/);
   assert.match(html,/id="reading-exit-btn" onclick="setReadingMode\(false\)"/);
   assert.match(html,/event\.key === 'Escape'\) setReadingMode\(false\)/);
-  assert.equal(existsSync('package.json'),false);
+  assert.equal(existsSync('assets/workspace.js'),false);
 });
 
 test('Reading mode toggle preserves the previous standard editor and outline states', () => {
@@ -1383,11 +1389,11 @@ test('standalone full build accepts LF and CRLF with flexible function spacing',
     let output;
     const fakeRead = (path, encoding) => {
       if (path === 'assets/index.html') return source;
-      if (path === 'assets/i18n.js') return i18n;
+      if (path === 'src/core/i18n.ts') return i18n;
       return encoding ? '/* fixture */' : Buffer.from('fixture');
     };
     const context = vm.createContext({
-      readFileSync: fakeRead, writeFileSync(path, value) { output = value; },
+      readFileSync: fakeRead, compileBrowserScript: path=>fakeRead(path,'utf8'), writeFileSync(path, value) { output = value; },
       mkdirSync() {}, join: (...parts) => parts.join('/'),
       process: { argv: ['', '', 'deps'] }, Buffer, console: { log() {} }
     });

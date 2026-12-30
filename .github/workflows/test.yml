@@ -1,0 +1,152 @@
+name: Node MVP dual-track tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths-ignore: ['test_report.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    name: Ubuntu Node 24 and Chromium regressions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Initialize failure report
+        shell: bash
+        run: printf '# Node MVP test report\n\n- Commit: %s\n- Result: **FAIL** (setup or tests incomplete)\n' "$(git rev-parse HEAD)" > test_report.md
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify installed Chrome
+        run: google-chrome --version
+      - name: Full tests and report
+        env:
+          TEST_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: npm test
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report-ubuntu
+          path: test_report.md
+          if-no-files-found: error
+      - name: Upload compatibility build
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: historical-offline-html
+          path: dist/markdown-editor.html
+          if-no-files-found: error
+
+  node-host:
+    name: Node 24 host on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Initialize failure report
+        shell: bash
+        run: printf 'Commit: %s\nResult: FAIL (setup or tests incomplete)\n' "$(git rev-parse HEAD)" > host-report.txt
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: TypeScript and real Node CLI
+        shell: bash
+        run: |
+          set -o pipefail
+          {
+            echo "Commit: $(git rev-parse HEAD)"
+            node --version
+            npm run typecheck
+            node --test tests/test_node_host.mjs
+            echo 'Result: PASS'
+          } | tee host-report.txt
+      - name: Upload host report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-report-${{ matrix.os }}
+          path: host-report.txt
+          if-no-files-found: error
+
+  report:
+    name: Aggregate dual-track report
+    needs: [browser, node-host]
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*report*'
+          path: reports
+      - name: Aggregate same-commit evidence
+        id: aggregate
+        shell: bash
+        env:
+          BROWSER: ${{ needs.browser.result }}
+          HOST: ${{ needs.node-host.result }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          report=reports/test-report-ubuntu/test_report.md
+          if test -f "$report"; then cp "$report" test_report.md; else printf '# Node MVP test report\n\n- Result: **FAIL**\n' > test_report.md; fi
+          result=PASS
+          if [[ "$BROWSER" != success || "$HOST" != success ]] || ! grep -Fq -- "- Commit: $SHA" test_report.md || ! grep -Fq -- '- Result: **PASS**' test_report.md; then result=FAIL; fi
+          for os in windows-latest macos-latest; do
+            file="reports/host-report-$os/host-report.txt"
+            if ! test -f "$file" || ! grep -Fq "Commit: $SHA" "$file" || ! grep -Fq 'Result: PASS' "$file"; then result=FAIL; fi
+            printf '\n## Node CLI: %s\n\n```text\n' "$os" >> test_report.md
+            if test -f "$file"; then cat "$file" >> test_report.md; else echo 'MISSING' >> test_report.md; fi
+            printf '\n```\n' >> test_report.md
+          done
+          sed -i "s/^- Result: \*\*PASS\*\*/- Result: **$result**/" test_report.md
+          printf '\n- Aggregate: **%s**\n- Actions: %s/%s/actions/runs/%s\n' "$result" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> test_report.md
+          cat test_report.md >> "$GITHUB_STEP_SUMMARY"
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: combined-test-report
+          path: test_report.md
+          if-no-files-found: error
+      - name: Publish same-source report on trusted branch
+        if: steps.aggregate.outputs.result != '' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+        shell: bash
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          remote=$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)
+          if [[ "$remote" != "$SHA" ]]; then echo 'Branch advanced; report retained as artifact'; exit 0; fi
+          git add test_report.md
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m 'docs: refresh Node MVP test report [skip ci]'
+          git push origin "HEAD:refs/heads/$BRANCH"
+      - name: Require all mandatory checks
+        if: always()
+        env:
+          RESULT: ${{ steps.aggregate.outputs.result }}
+        run: test "$RESULT" = PASS

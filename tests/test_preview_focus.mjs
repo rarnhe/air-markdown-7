@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn, spawnSync} from 'node:child_process';
-import {createServer} from 'node:http';
+import {createApplication} from '../src/hosts/node.ts';
 import {mkdtempSync, rmSync, readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {resolve, join} from 'node:path';
@@ -11,7 +11,7 @@ import {pathToFileURL} from 'node:url';
 import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 
-test('Standalone Chrome: mouse selection, Backspace and Enter never outline the preview pane', {timeout:45000}, async t=>{
+test('Standalone Chrome: mouse selection, Backspace and Enter never outline the preview pane', {timeout:75000}, async t=>{
   const chrome = ['google-chrome','chromium'].find(bin=>spawnSync(bin,['--version']).status===0);
   if (!chrome && !process.env.GITHUB_ACTIONS) return t.skip('Chrome unavailable');
   assert.ok(chrome,'Chrome required in CI');
@@ -225,11 +225,9 @@ test('Standalone Chrome: mouse selection, Backspace and Enter never outline the 
     assert.notEqual(await evaluate('window.pickerOpts.id'),previousId);
     // Chrome restricts origin-private storage under file://. Keep the file://
     // interaction checks above and exercise real OPFS handles on localhost.
-    const page = readFileSync('dist/markdown-editor.html');
-    const server = createServer((req,res)=>{
-      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
-      res.end(page);
-    });
+    const {server} = createApplication();
+    await send('Network.enable');
+    await send('Network.setBlockedURLs',{urls:['https://*']});
     t.after(()=>{server.close();server.closeAllConnections();});
     server.listen(0,'127.0.0.1');
     await once(server,'listening');
@@ -241,6 +239,31 @@ test('Standalone Chrome: mouse selection, Backspace and Enter never outline the 
     }
     assert.equal(await evaluate('location.href'),url);
     assert.equal(await outline(),true);
+    assert.equal(await evaluate("typeof marked==='object' && typeof renderMathInElement==='function' && typeof mermaid==='object' && typeof domtoimage==='object'"),true);
+    const fixture='# 本地测试\n\n$x^2$\n\n```mermaid\nflowchart LR\n A-->B\n```';
+    await evaluate('setMarkdown('+JSON.stringify(fixture)+');updatePreview();true');
+    for(let n=0;n<120;n++){
+      if(await evaluate("!!document.querySelector('#preview .katex') && !!document.querySelector('#preview .mermaid svg')"))break;
+      await delay(50);
+    }
+    assert.equal(await evaluate("!!document.querySelector('#preview .katex') && !!document.querySelector('#preview .mermaid svg')"),true);
+    const font=await send('Runtime.evaluate',{expression:"document.fonts.ready.then(()=>performance.getEntriesByType('resource').some(r=>r.name.includes('/vendor/fonts/')))",awaitPromise:true,returnByValue:true});
+    assert.equal(font.result.value,true,'KaTeX font must load through the local server');
+    const exported=await send('Runtime.evaluate',{expression:`(async()=>{
+      const html='<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">'+
+        '<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></scr'+'ipt>'+
+        '<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></scr'+'ipt>';
+      const portable=await prepareOfflineHtmlExport(html);
+      return portable.includes('data:font/woff2;base64,') && !portable.includes('src="https://cdn.jsdelivr.net') && portable.includes('renderMathInElement');
+    })()`,awaitPromise:true,returnByValue:true});
+    assert.equal(exported.result.value,true,'HTML export must embed its offline dependencies');
+    console.log('Node MVP: offline Markdown, KaTeX font, Mermaid, HTML export and browser TS assets PASS');
+    // Restore clean welcome state before replaying the original workspace fixture.
+    await send('Page.reload');
+    for(let n=0;n<100;n++){
+      if(await evaluate("!!window.folderEditor && document.readyState==='complete'"))break;
+      await delay(50);
+    }
     async function workspaceCheck() {
       const root = await navigator.storage.getDirectory();
       const sub = await root.getDirectoryHandle('sub',{create:true});
