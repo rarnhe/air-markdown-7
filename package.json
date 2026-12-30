@@ -1,0 +1,27 @@
+{
+  "name": "air-markdown-7",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/hosts/node.ts",
+    "build": "node build.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node tests/run_tests.mjs"
+  },
+  "dependencies": {
+    "dom-to-image-more": "3.5.0",
+    "katex": "0.19.5",
+    "marked": "15.0.12",
+    "mermaid": "13.0.0",
+    "typescript": "5.9.3"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "acorn": "8.19.2",
+    "esbuild": "0.28.2"
+  }
+}
