@@ -341,6 +341,7 @@ function createFolderEditor() {
         if (dirty) error('当前文件尚未保存');
         return open(path);
       }
+      if (root?.native) error('请先将草稿另存到可写文件夹');
       if (!await saveDraft(path)) return;
     }
     await flush();

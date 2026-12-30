@@ -43,6 +43,7 @@ try {
   check('Native Markdown overwrite and filename display tests', ['--test', 'tests/test_file_save.mjs']);
   check('Large Markdown browser backup and quota fallback tests', ['--test', 'tests/test_browser_backup.mjs']);
   check('Large Markdown input and IME responsiveness tests', ['--test', 'tests/test_large_markdown_performance.mjs']);
+  check('Build independent host scripts',['build.ts']);
   check('Build historical offline HTML', ['scripts/build-standalone.mjs','node_modules']);
   check('Standalone HTML dependencies and syntax', ['tests/test_standalone.mjs']);
   check('Real Chromium standalone and Node HTTP behavior', ['--test','tests/test_preview_focus.mjs']);
@@ -61,7 +62,7 @@ const report = [
   '- Commit: ' + (process.env.TEST_SOURCE_SHA || process.env.GITHUB_SHA || 'local working tree'),
   '- Result: **' + (checks.every(c => c.ok) ? 'PASS' : 'FAIL') + '**',
   '- Node: ' + process.version + ' / ' + process.platform + ' ' + process.arch,
-  '- Scope: legacy editor and Node MVP; native WSH/JXA delivery is not tested here.',
+  '- Scope: legacy editor and Node MVP; see Windows and macOS sections for native transport probes.',
   '',
   '| Check | Result | Command |', '|---|---|---|', rows, '',
   '## Diagnostic output',

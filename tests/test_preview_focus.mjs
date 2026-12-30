@@ -1,3 +1,7 @@
+import {createServer} from 'node:http';
+import {directoryApp} from '../src/ports/http-port.ts';
+import {createNodeFilePort} from '../src/adapters/node-fs.ts';
+import {writeFileSync} from 'node:fs';
 // Exercise the rebuilt standalone page with real Chromium input using its
 // DevTools protocol. No automation package or synthetic DOM events required.
 import test from 'node:test';
@@ -544,6 +548,34 @@ test('Standalone Chrome: mouse selection, Backspace and Enter never outline the 
     console.log('Direct Documents picker and outline fallback, denied switch and detached draft after reload PASS');
     console.log('HTML default directory, empty row, filtered width, centered spinner, scan recovery, adaptive rename, cancel and confirmed deletion PASS');
     console.log('Clear protection, new file, inactive and active rename, OPFS writes, Base64 round trip, rename and conflict protection PASS');
+    // Run the actual embedded page and browser scripts against the native directory contract.
+    const fixtureDir=mkdtempSync(join(tmpdir(),'native-docs-'));
+    t.after(()=>rmSync(fixtureDir,{recursive:true,force:true}));
+    writeFileSync(join(fixtureDir,'本机.md'),'# 原生目录');
+    const release=readFileSync('dist/AirMarkdown7_cscript.js','utf8');
+    const prefix='var ASSETS=';
+    const start=release.indexOf(prefix)+prefix.length;
+    const resources=JSON.parse(release.slice(start,release.indexOf(';\n',start)));
+    let app;
+    const native=createServer(async(req,res)=>{
+      let body='';for await(const chunk of req)body+=chunk;
+      const out=app.handle({host:req.headers.host,origin:req.headers.origin,method:req.method,path:req.url,body});
+      res.writeHead(out.status,{'Content-Type':out.mime});
+      res.end(out.binary?Buffer.from(out.data,'base64'):out.data);
+    });
+    t.after(()=>{native.close();native.closeAllConnections();});
+    native.listen(0,'127.0.0.1');await once(native,'listening');
+    const host='127.0.0.1:'+native.address().port;
+    app=directoryApp(host,'fixture',resources,createNodeFilePort(),fixtureDir);
+    await send('Page.navigate',{url:'http://'+host+'/#fixture'});
+    await delay(400);
+    for(let n=0;n<100;n++){
+      if(await evaluate("document.getElementById('editor')?.value==='# 原生目录'"))break;
+      await delay(75);
+    }
+    assert.equal(await evaluate('getMarkdown()'),'# 原生目录');
+    assert.equal(await evaluate("document.getElementById('folder-toggle').textContent"),'本机.md');
+    console.log('Embedded editor opens current directory Markdown PASS');
   } finally {
     for(const {timer} of pending.values()) clearTimeout(timer);
     child.kill('SIGKILL');

@@ -4,7 +4,7 @@
 
 一款在浏览器中即开即用的 Markdown 写作工具。
 
-**无需安装、无需账号、无需订阅；文档默认保存在本地。**
+**单文件脚本无需安装 Node，文档默认保存在本地。**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node 24 MVP](https://img.shields.io/badge/Architecture-Node%2024%20MVP-success)](./src/hosts/node.ts)
@@ -49,7 +49,7 @@ node src\hosts\node.ts
 
 只在可信目录启动。原生默认列表只读当前层的 .md / .markdown（单篇上限 16 MiB），不跟随文件链接。优先恢复草稿，否则打开排序第一篇。Ctrl+S 下载副本，请确认下载成功再切换。需要原地写回时请通过更换文件夹选择可写目录。关闭页面约 3.5 秒后退出，心跳超时 120 秒。仅支持一个活动编辑页，动态端口间草稿不共享。原生桌面双击和 Automator 保存重开仍需手工签收。
 
-`npm test` 保留旧版 HTML 回归于 .compat，CI 另跑原生脚本探测。workspace.ts 仍与页面共享全局状态并保留过渡期 @ts-nocheck。
+`npm test` 会构建单文件 HTML 用于兼容性回归，输出仅在 .compat，CI 另跑原生脚本探测。workspace.ts 仍与页面共享全局状态并保留过渡期 @ts-nocheck。
 
 ## 开源协议
 
