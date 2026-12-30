@@ -34,3 +34,33 @@ jobs:
           path: |
             result.txt
             dist/*.js
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: rarnhe/lengyi-markdown-editor
+          ref: f27b4219bd8bb53d7dada1885817674e4c6f1f59
+          path: legacy
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: node tests/run_tests.mjs
+        working-directory: legacy
+        env:
+          GITHUB_SHA: f27b4219bd8bb53d7dada1885817674e4c6f1f59
+      - run: node scripts/baseline.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reference
+          path: |
+            legacy/test_report.md
+            reference/

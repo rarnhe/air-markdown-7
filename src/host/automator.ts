@@ -6,7 +6,9 @@ export function run(input: unknown, parameters: unknown) {
     stdout = $.NSPipe.pipe;
   task.launchPath = "/usr/bin/osascript";
   const probe =
-    parameters === undefined && Array.isArray(input) && input[0] === "--probe";
+    ObjC.unwrap(
+      $.NSProcessInfo.processInfo.environment.objectForKey("AIR_MD_PROBE"),
+    ) === "1";
   task.arguments = probe
     ? ["-l", "JavaScript", "-", "--probe"]
     : ["-l", "JavaScript", "-"];

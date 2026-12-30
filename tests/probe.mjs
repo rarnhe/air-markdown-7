@@ -84,7 +84,11 @@ for (const host of hosts)
           : host === "cscript"
             ? ["//Nologo", file, "--probe"]
             : ["-l", "JavaScript", file, "--probe"],
-        { cwd, stdio: ["ignore", "pipe", "inherit"] },
+        {
+          cwd,
+          env: { ...process.env, AIR_MD_PROBE: "1" },
+          stdio: ["ignore", "pipe", "inherit"],
+        },
       );
       const exit = once(child, "exit");
       t.after(async () => {
