@@ -1,4 +1,4 @@
-name: Host feasibility
+name: Architecture and host contracts
 on:
   pull_request:
     paths-ignore:
@@ -85,13 +85,15 @@ jobs:
           BASELINE: ${{ needs.baseline.result }}
         run: |
           set -eu
-          echo "## Host probe only · $SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "## Architecture and host contracts · $SHA" >> "$GITHUB_STEP_SUMMARY"
           echo "Baseline $BASELINE · Hosts $PROBE · Desktop pending" >> "$GITHUB_STEP_SUMMARY"
           test "$PROBE" = success && test "$BASELINE" = success || exit 1
           for os in ubuntu windows macos; do
             file="probe-$os-latest/result.txt"
             grep -q "^$SHA " "$file"
             grep -q 'fail 0' "$file"
+            grep -q 'skipped 0' "$file"
+            grep -q 'cancelled 0' "$file"
             (cd "probe-$os-latest" && grep -E '^[0-9a-f]{64}  dist/' result.txt | sha256sum -c -)
             grep -E '^[0-9a-f]{64}  dist/' "$file" >> "$GITHUB_STEP_SUMMARY"
           done

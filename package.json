@@ -5,7 +5,9 @@
   "scripts": {
     "test": "tsc --noEmit && node --test tests/*.mjs",
     "build": "node scripts/build.mjs",
-    "start": "node src/host/node.ts"
+    "start": "node src/host/node.ts",
+    "check:layers": "node scripts/architecture.mjs",
+    "typecheck": "tsc --noEmit"
   },
   "type": "module",
   "engines": {

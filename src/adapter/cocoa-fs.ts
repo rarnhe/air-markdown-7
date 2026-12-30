@@ -1,6 +1,7 @@
-import type { StoragePort } from "../port/http.ts";
+import type { FilePort } from "../port/file-port.ts";
+import type { DialogPort } from "../port/dialog-port.ts";
 declare const Application: any, $: any, ObjC: any;
-export function cocoaStorage(probe: boolean): StoragePort {
+export function createCocoaFilePort(probe: boolean): FilePort & DialogPort {
   const fm = $.NSFileManager.defaultManager;
   const app = Application.currentApplication();
   app.includeStandardAdditions = true;

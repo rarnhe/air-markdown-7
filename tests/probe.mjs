@@ -14,13 +14,13 @@ import {
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { createServer } from "node:net";
-import { service } from "../src/core/server.ts";
+import { createCoreApplication } from "../src/core/application.ts";
 import { resources } from "../scripts/resources.mjs";
 test("session, origin, host, expiry, cancellation and failure", () => {
   let now = 0,
     writes = 0,
     dir = "first";
-  const app = service(
+  const app = createCoreApplication(
     "localhost",
     "id",
     {},
@@ -33,19 +33,23 @@ test("session, origin, host, expiry, cancellation and failure", () => {
       },
     },
     () => now,
+    () => "page",
   );
   const send = (path, options = {}) =>
     app.handle({
       method: "POST",
       path: "/v1/" + path,
-      body: "id\nx",
+      body:
+        (path === "open" ? "id" : "page") +
+        "\n" +
+        (path === "create" ? "x" : ""),
       host: "localhost",
       origin: "http://localhost",
       ...options,
     });
-  assert.equal(send("create").status, 409);
+  assert.equal(send("create").status, 403);
   assert.equal(send("open").status, 200);
-  assert.equal(send("open").status, 409);
+  assert.equal(send("open").status, 403);
   assert.equal(send("select").status, 200);
   dir = "";
   assert.equal(send("select").status, 409);
@@ -117,11 +121,12 @@ for (const ui of [false, true])
         const url = new URL(line);
         if (host === "automator") assert.equal((await exit)[0], 0);
         const get = (path) => fetch(url.origin + path);
+        let credential = url.hash.slice(1);
         const post = (action, data = "") =>
           fetch(url.origin + "/v1/" + action, {
             method: "POST",
             headers: { Origin: url.origin },
-            body: url.hash.slice(1) + "\n" + data,
+            body: credential + "\n" + data,
           });
         assert.equal(await (await get("/ready")).text(), "v1");
         assert.equal((await get("/package.json")).status, 404);
@@ -161,7 +166,14 @@ for (const ui of [false, true])
             .waitFor({ timeout: 15000 });
           await page.goto("about:blank");
         } else {
-          assert.equal((await post("open")).status, 200);
+          const opened = await post("open");
+          assert.equal(opened.status, 200);
+          const issued = await opened.text();
+          assert.notEqual(issued, credential);
+          assert.equal((await post("open")).status, 403);
+          assert.equal((await post("select")).status, 403);
+          credential = issued;
+          assert.equal((await post("select", "/tmp")).status, 400);
           assert.equal((await post("select")).status, 200);
           data = "# 你好 🌱\r\n" + "abc中".repeat(524288);
           const result = await post("create", data);

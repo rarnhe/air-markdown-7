@@ -5,7 +5,19 @@ import { parse } from "acorn";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resources } from "./resources.mjs";
 import { components } from "./com.mjs";
-const assets = await resources();
+import { checkArchitecture, checkRuntime } from "./architecture.mjs";
+checkArchitecture();
+const assets = await resources(checkRuntime);
+const dev = await build({
+  entryPoints: ["src/host/node.ts"],
+  platform: "node",
+  format: "esm",
+  bundle: true,
+  external: ["esbuild"],
+  metafile: true,
+  write: false,
+});
+checkRuntime("node", dev.metafile);
 mkdirSync("dist", { recursive: true });
 const ascii = (obj) =>
   JSON.stringify(obj).replace(
@@ -17,12 +29,14 @@ async function compile(name, defines) {
     entryPoints: ["src/host/" + name + ".ts"],
     write: false,
     bundle: true,
+    metafile: true,
     charset: "ascii",
     format: "iife",
     globalName: "editor",
     target: "es2015",
     define: defines,
   });
+  checkRuntime(name, result.metafile);
   return result.outputFiles[0].text;
 }
 function save(name, code) {

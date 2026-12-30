@@ -31,17 +31,19 @@ const cases =
 const partial = [20, 21, 22, 26, 27, 28, 29, 30, 32];
 writeFileSync(
   "test_report.md",
-  `# 三宿主可行性报告
+  `# 三宿主分层与契约报告
 
 源码 ${SHA} · [Actions 与附件](${RUN})
 
-宿主原型自动检查 **${passed ? "通过" : "未通过或缺证"}**。完整编辑器双轨验收和发布均未通过。性能尚未校准。
+阶段 2 分层及宿主自动检查 **${passed ? "通过" : "未通过或缺证"}**。完整编辑器双轨验收和发布均未通过。性能尚未校准。
 
 ## 基线
 
 旧版任务状态 ${BASELINE}。[173 条断言去向](tests/baseline.md)。旧版复跑、离线截图、动作清单、HTML 和 Word 样本见 reference 附件。尚未在新编辑器复跑。
 
-## 本轮原型
+## 阶段 2
+
+tests/architecture.mjs 检查依赖、平台和迁移清单，tests/contracts.mjs 检查凭据、授权、超时、写入故障和拒绝覆盖。tests/probe.mjs 运行真实宿主。各系统均包含同一套通用测试。
 
 | 环境 | 通过 | 失败 | 跳过 |
 | --- | --- | --- | --- |

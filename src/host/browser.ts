@@ -1,26 +1,18 @@
+import { createBrowserHttp } from "../adapter/browser-http.ts";
+import { HEARTBEAT_MS } from "../shared/protocol.ts";
 const token = location.hash.slice(1);
 history.replaceState(null, "", "/");
 const button = document.querySelector("button")!,
   output = document.querySelector("output")!;
-async function post(action: string, data = "") {
-  const r = await fetch("/v1/" + action, {
-    method: "POST",
-    body: token + "\n" + data,
-  });
-  const value = await r.text();
-  if (!r.ok) throw Error(value);
-  return value;
-}
+const { post, close } = createBrowserHttp(token);
 function fail(error: unknown) {
   output.value = String(error);
 }
 post("open")
   .then(() => {
     button.disabled = false;
-    setInterval(() => post("beat").catch(fail), 15000);
-    addEventListener("pagehide", () =>
-      navigator.sendBeacon("/v1/close", token + "\n"),
-    );
+    setInterval(() => post("beat").catch(fail), HEARTBEAT_MS);
+    addEventListener("pagehide", close);
     button.onclick = async () => {
       button.disabled = true;
       try {

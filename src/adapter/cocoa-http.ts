@@ -1,7 +1,8 @@
+import { MAX_REQUEST_BYTES } from "../shared/protocol.ts";
 // Darwin socket setup adapted from rarnhe/faci-not-fancy b7726d2.
-import type { Handler, RequestData } from "../port/http.ts";
+import type { HttpHandler, HttpRequest } from "../port/http-port.ts";
 declare const ObjC: any, $: any;
-function receive(client: number, buffer: any): RequestData {
+function receive(client: number, buffer: any): HttpRequest {
   const data = $.NSMutableData.data;
   let end = -1,
     size = 0,
@@ -43,7 +44,8 @@ function receive(client: number, buffer: any): RequestData {
         if (key === "host") host = value;
         if (key === "origin") origin = value;
         if (key === "content-length") {
-          if (!/^\d+$/.test(value) || Number(value) > 8388608) throw Error();
+          if (!/^\d+$/.test(value) || Number(value) > MAX_REQUEST_BYTES)
+            throw Error();
           size = Number(value);
         }
       }
@@ -63,7 +65,7 @@ function receive(client: number, buffer: any): RequestData {
   throw Error();
 }
 export function listen(
-  ready: (port: number) => { handle: Handler; expired: () => boolean },
+  ready: (port: number) => { handle: HttpHandler; expired: () => boolean },
 ) {
   const port = 0;
   ObjC.import("Foundation");

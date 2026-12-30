@@ -1,8 +1,8 @@
 import { listen } from "../adapter/cocoa-http.ts";
-import { cocoaStorage } from "../adapter/cocoa-fs.ts";
-import { service } from "../core/server.ts";
-import type { Resources } from "../port/http.ts";
-declare const ObjC: any, $: any, ASSETS: Resources;
+import { createCocoaFilePort } from "../adapter/cocoa-fs.ts";
+import { createCoreApplication } from "../core/application.ts";
+import type { BrowserResources } from "../port/http-port.ts";
+declare const ObjC: any, $: any, ASSETS: BrowserResources;
 export function run(args: string[]) {
   ObjC.import("Foundation");
   ObjC.import("AppKit");
@@ -11,7 +11,14 @@ export function run(args: string[]) {
     const host = "127.0.0.1:" + port,
       token = ObjC.unwrap($.NSUUID.UUID.UUIDString);
     const url = "http://" + host + "/#" + token;
-    const app = service(host, token, ASSETS, cocoaStorage(probe), Date.now);
+    const app = createCoreApplication(
+      host,
+      token,
+      ASSETS,
+      createCocoaFilePort(probe),
+      Date.now,
+      () => ObjC.unwrap($.NSUUID.UUID.UUIDString),
+    );
     if (
       !probe &&
       !$.NSWorkspace.sharedWorkspace.openURL($.NSURL.URLWithString(url))

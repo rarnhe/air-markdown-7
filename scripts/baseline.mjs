@@ -1,8 +1,10 @@
+import { verifyMigration } from "./migration.mjs";
 import { chromium } from "playwright-core";
 import { pathToFileURL } from "node:url";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 const report = readFileSync("legacy/test_report.md", "utf8");
+verifyMigration(report);
 assert.equal((report.match(/^✔/gm) || []).length, 173);
 mkdirSync("reference", { recursive: true });
 const browser = await chromium.launch({ channel: "chrome" });
