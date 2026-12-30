@@ -290,7 +290,10 @@ var ASSETS={"/vendor/marked.js":{"status":200,"mime":"text/javascript; charset=u
         var server = prepare();
         try {
             server.Start("http://127.0.0.1:0/");
-            var host = "127.0.0.1:" + server.BoundPort;
+            var port = Number(server.BoundPort);
+            if (!server.IsRunning || !(port >= 1 && port <= 65535 && port % 1 === 0))
+                throw Error("HTTP_LISTEN_FAILED");
+            var host = "127.0.0.1:" + port;
             var token = String(com("Scriptlet.TypeLib").Guid).slice(1, 37);
             if (token.length !== 36)
                 throw Error("GUID");
