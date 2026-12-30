@@ -64,7 +64,7 @@ test("session, origin, host, expiry, cancellation and failure", () => {
 });
 const hosts = ["node"];
 if (process.platform === "win32") hosts.push("cscript");
-if (process.platform === "darwin") hosts.push("osascript");
+if (process.platform === "darwin") hosts.push("osascript", "automator");
 for (const host of hosts)
   test(
     host + " isolated loopback, resources, 3 MiB UTF-8, exit",
@@ -74,7 +74,11 @@ for (const host of hosts)
       const file = "markdown-editor_" + host + ".js";
       if (host !== "node") copyFileSync("dist/" + file, join(cwd, file));
       const child = spawn(
-        host === "node" ? process.execPath : host,
+        host === "node"
+          ? process.execPath
+          : host === "automator"
+            ? "osascript"
+            : host,
         host === "node"
           ? [resolve("src/host/node.ts"), "--probe"]
           : host === "cscript"
@@ -97,6 +101,7 @@ for (const host of hosts)
       ]);
       assert.match(line, /^http:\/\/127\.0\.0\.1:\d+\/#/);
       const url = new URL(line);
+      if (host === "automator") assert.equal((await exit)[0], 0);
       const get = (path) => fetch(url.origin + path);
       const post = (action, data = "") =>
         fetch(url.origin + "/v1/" + action, {
@@ -129,6 +134,17 @@ for (const host of hosts)
       assert.ok(readFileSync(join(cwd, files[0]), "utf8") === data);
       assert.equal((await post("close")).status, 200);
       assert.equal((await exit)[0], 0);
+      if (host === "automator") {
+        const until = Date.now() + 5000;
+        while (Date.now() < until) {
+          try {
+            await get("/ready");
+          } catch {
+            break;
+          }
+          await new Promise((r) => setTimeout(r, 100));
+        }
+      }
       const listener = createServer().listen(Number(url.port), "127.0.0.1");
       await once(listener, "listening");
       listener.close();

@@ -6,10 +6,10 @@ import { join } from "node:path";
 export async function components() {
   const url =
     "https://raw.githubusercontent.com/rarnhe/faci-not-fancy/b7726d2187712193e3c4a2c8dce4e296d242a0c5/src/adapters/activex-http-source.ts";
-  const source = await (await fetch(url)).text();
+  const response=await fetch(url); if(!response.ok)throw Error("COM HTTP "+ response.status); const source=await response.text();
   if (
     createHash("sha256").update(source).digest("hex") !==
-    "4e86d8330392b4741b1726689c215e2307e364deb139dc848625de5bd0eb8c38"
+    "b524a09ad6ad5cd040c81e021863d4d876f2a078c4349b289817456acba38433"
   )
     throw Error("COM source mismatch");
   const cwd = mkdtempSync(join(tmpdir(), "com-"));

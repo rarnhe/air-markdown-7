@@ -5,7 +5,13 @@ export function run(input: unknown, parameters: unknown) {
     stdin = $.NSPipe.pipe,
     stdout = $.NSPipe.pipe;
   task.launchPath = "/usr/bin/osascript";
-  task.arguments = ["-l", "JavaScript", "-"];
+  const probe =
+    parameters === undefined && Array.isArray(input) && input[0] === "--probe";
+  task.arguments = probe
+    ? ["-l", "JavaScript", "-", "--probe"]
+    : ["-l", "JavaScript", "-"];
+  task.currentDirectoryPath =
+    $.NSFileManager.defaultManager.currentDirectoryPath;
   task.standardInput = stdin;
   task.standardOutput = stdout;
   task.standardError = $.NSFileHandle.fileHandleWithNullDevice;
@@ -19,6 +25,12 @@ export function run(input: unknown, parameters: unknown) {
         4,
       ),
     );
+    if (probe && /^http:\/\/127\.0\.0\.1:/.test(answer)) {
+      $.NSFileHandle.fileHandleWithStandardOutput.writeData(
+        $(answer).dataUsingEncoding(4),
+      );
+      return input;
+    }
     if (answer !== "READY\n") throw Error("START_FAILED");
     return input;
   } catch (e) {

@@ -1,10 +1,11 @@
-import {resolve} from "node:path";
-const root=resolve(import.meta.dirname,"..");
+import { resolve } from "node:path";
+const root = resolve(import.meta.dirname, "..");
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 export async function resources() {
   const bundle = await build({
-    entryPoints: [resolve(root,"src/host/browser.ts")],
+    absWorkingDir: root,
+    entryPoints: [resolve(root, "src/host/browser.ts")],
     bundle: true,
     write: false,
     charset: "ascii",
@@ -15,8 +16,14 @@ export async function resources() {
     data: data.replaceAll("\r\n", "\n"),
   });
   return {
-    "/": asset("text/html", readFileSync(resolve(root,"assets/index.html"), "utf8")),
-    "/base.css": asset("text/css", readFileSync(resolve(root,"assets/base.css"), "utf8")),
+    "/": asset(
+      "text/html",
+      readFileSync(resolve(root, "assets/index.html"), "utf8"),
+    ),
+    "/base.css": asset(
+      "text/css",
+      readFileSync(resolve(root, "assets/base.css"), "utf8"),
+    ),
     "/browser.js": asset("text/javascript", bundle.outputFiles[0].text),
     "/fixture.bin": {
       status: 200,
