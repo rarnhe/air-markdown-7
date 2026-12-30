@@ -20,7 +20,8 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Initialize failure report
         shell: bash
-        run: printf '# Node MVP test report\n\n- Commit: %s\n- Result: **FAIL** (setup or tests incomplete)\n' "$(git rev-parse HEAD)" > test_report.md
+        run: |
+          printf '# Node MVP test report\n\n- Commit: %s\n- Result: **FAIL** (setup or tests incomplete)\n' "$(git rev-parse HEAD)" > test_report.md
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
@@ -61,7 +62,8 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Initialize failure report
         shell: bash
-        run: printf 'Commit: %s\nResult: FAIL (setup or tests incomplete)\n' "$(git rev-parse HEAD)" > host-report.txt
+        run: |
+          printf 'Commit: %s\nResult: FAIL (setup or tests incomplete)\n' "$(git rev-parse HEAD)" > host-report.txt
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
