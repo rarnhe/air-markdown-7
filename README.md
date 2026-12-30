@@ -35,20 +35,21 @@ node src\hosts\node.ts
 
 默认监听 `http://127.0.0.1:8787/` 并打开浏览器。使用 Chrome 或 Edge 以保留目录读写功能。Node 仅允许回环地址访问明确列出的资源，端口占用时明确报错，不会打开错误页面。按 Ctrl+C 停止服务；`--port 0` 可自动选择端口（不同端口的浏览器草稿和偏好相互独立），`--no-open` 不自动打开浏览器。
 
-锁定依赖为 marked@15.0.12、katex@0.16.9、mermaid@10.9.3、dom-to-image-more@3.5.0。首次安装依赖需要 npm registry 或已缓存依赖。之后启动、构建、Markdown、公式字体及 Mermaid 全部使用本地依赖，不在运行阶段下载 CDN 或 GitHub 文件。外部图片链接仍由浏览器按原行为加载。
+锁定依赖为 marked@15.0.12、katex@0.19.5、mermaid@13.0.0、dom-to-image-more@3.5.0。首次安装依赖需要 npm registry 或已缓存依赖。之后启动、构建、Markdown、公式字体及 Mermaid 全部使用本地依赖，不在运行阶段下载 CDN 或 GitHub 文件。外部图片链接仍由浏览器按原行为加载。
 
 `assets/index.html` 保持原版页面主体，`src/core/i18n.ts` 和 `src/core/workspace.ts` 为旧浏览器脚本的唯一源码，Node 24 在内存中去除类型并按原来的 JS URL 提供服务。不要直接双击 `assets/index.html`。本轮保留原有十种语言、浏览器 File System Access/IndexedDB 以及原有交互逻辑；宿主文件接口先用于读取编辑器资源。后续再迁移工作区文件事务、跨端口恢复、租约自动退出、内联脚本及样式与双语精简。
 
-适配器/端口参考 `faci-not-fancy@b7726d2187712193e3c4a2c8dce4e296d242a0c5`，仅在指定文件中调整依赖。WSH/JXA 是后续打包的接线与传输适配器，本轮不提供原生可执行产物；WSH 免注册 COM 二进制的装配待后续验证，不引入 C# 服务实现。Git 不跟踪空目录，`src/shared` 暂不包含文件。旧工作区脚本与页面 DOM 共享大量全局状态，使用 `@ts-nocheck` 作为迁移过渡；宿主与端口开启严格类型检查。
+## 单文件构建
 
-## 构建单文件 HTML（兼容旧版）与测试
+参考 faci-not-fancy 的 build.ts。Node 24 下运行 `npm ci`、`npm run build`。三个 dist 脚本各自独立，运行时无需 Node。
 
-```bat
-npm run build
-npm test
-```
+- Windows AMD64 双击 AirMarkdown7_cscript.js，使用脚本所在目录。需启用 WSH 和免注册 COM。组件来自已验证原型 Actions 52702320436，解包后在用户缓存中逐字节比对。
+- macOS 在文档目录执行 `./AirMarkdown7_osascript.js`，如下载丢失执行权限先用 chmod +x。也可用 `osascript -l JavaScript AirMarkdown7_osascript.js`。
+- Automator 运行 JavaScript 动作粘贴 AirMarkdown7_automator.js 全文，继承动作工作目录，启动独立 osascript 并返回输入。
 
-旧版单文件 HTML 构建只为兼容和回归验证，Node 启动不依赖 `dist/markdown-editor.html`。Node 版导出的 HTML 文档在导出时内嵌 KaTeX 字体和脚本。GitHub Actions 在 Ubuntu 运行完整原有用例及真实 Chromium，并在 Windows/macOS 验证 Node CLI。汇总 `test_report.md` 记录同一源码 SHA 和三平台证据。真实桌面系统选择器和三原生宿主尚未签收。
+只在可信目录启动。原生默认列表只读当前层的 .md / .markdown（单篇上限 16 MiB），不跟随文件链接。优先恢复草稿，否则打开排序第一篇。Ctrl+S 下载副本，请确认下载成功再切换。需要原地写回时请通过更换文件夹选择可写目录。关闭页面约 3.5 秒后退出，心跳超时 120 秒。仅支持一个活动编辑页，动态端口间草稿不共享。原生桌面双击和 Automator 保存重开仍需手工签收。
+
+`npm test` 保留旧版 HTML 回归于 .compat，CI 另跑原生脚本探测。workspace.ts 仍与页面共享全局状态并保留过渡期 @ts-nocheck。
 
 ## 开源协议
 

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const html=readFileSync('assets/index.html','utf8');
-const i18n=compileBrowserScript('src/core/i18n.ts');
+const i18n=readFileSync('src/core/i18n.ts','utf8');
 const extract=name=>{
   const found=html.match(new RegExp('function '+name+'\\([^]*?\\n    \\}'));
   assert.ok(found,'missing function: '+name);return found[0];

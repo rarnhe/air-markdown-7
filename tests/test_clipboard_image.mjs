@@ -7,7 +7,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import vm from 'node:vm';
 
 const html=readFileSync('assets/index.html','utf8');
-const i18n=compileBrowserScript('src/core/i18n.ts');
+const i18n=readFileSync('src/core/i18n.ts','utf8');
 const folding=html.match(/\/\/ Base64 folding BEGIN([\s\S]*?)\/\/ Base64 folding END/);
 const paste=html.match(/\/\/ Clipboard image paste BEGIN([\s\S]*?)\/\/ Clipboard image paste END/);
 

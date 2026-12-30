@@ -230,6 +230,13 @@ function createFolderEditor() {
   async function flush(force=false) {
     if (!current || (!dirty && !force)) return;
     if (!current.handle) error('请先恢复目录授权或找回原文件');
+    if(current.handle.native){
+      if(!force) error('请先按 Ctrl+S 下载修改后的副本');
+      downloadBlob(new Blob([getMarkdown()],{type:'text/markdown;charset=utf-8'}),current.handle.name);
+      dirty=false;
+      await backup();
+      return;
+    }
     await assertUnchanged(current);
     const revision = documentEditRevision;
     await write(current.handle,getMarkdown());
@@ -438,6 +445,9 @@ function createFolderEditor() {
       } else if (localStorage.getItem(STORAGE_KEY)!==null) markDraft();
     } catch (e) { showToast(e.message); }
     finally {
+      if (window.nativeFolder && !pending && revision===documentEditRevision) {
+        return run(async()=>connect(await window.nativeFolder()));
+      }
       if (defaultPath && !root && !pending && !dialog.open && window.showDirectoryPicker) return pick(true,true);
     }
   }
@@ -559,6 +569,7 @@ function createFolderEditor() {
   async function startBlank(name) {
     const parent = current?.parent || root;
     const path = current ? pathOf(current,name) : name;
+    if (parent?.native) error("请先更换到可写文件夹");
     if (parent) await requireUnused(parent,name);
     if (current) await flush();
     else if (needsSave()) {
@@ -726,7 +737,7 @@ function createFolderEditor() {
       button.title = path;
       button.setAttribute('aria-current',String(current?.path===path));
       if (selected === i) button.style.background = 'var(--surface)';
-      button.oncontextmenu = e=>contextMenu(e,path);
+      if(!root.native) button.oncontextmenu = e=>contextMenu(e,path);
       button.onclick = () => { hide(); void run(()=>open(path)); };
       rows.append(button);
     }
@@ -841,7 +852,7 @@ function createFolderEditor() {
     changed:markDraft,
     refreshTitle,
     saved(){dirty=false;hasDocument=true;refreshTitle();},
-    canCreate:()=>root && !current && !currentMarkdownFileHandle,
+    canCreate:()=>root && !root.native && !current && !currentMarkdownFileHandle,
     create:()=>run(()=>saveDraft()),
     save:()=>run(async()=>{await flush(true); showToast(t('toastSaved'));}),
     newDocument:()=>askName(),
@@ -870,4 +881,23 @@ async function prepareOfflineHtmlExport(html: string): Promise<string> {
     html = html.replace(anchor,()=>value);
   }
   return html;
+}
+
+if (typeof document !== 'undefined' && document.querySelector('meta[name="air-native"]') && location.hash) {
+ const token=location.hash.slice(1);
+ async function request(path:string){
+  const response=await fetch(path,{method:'POST',body:token});
+  if(!response.ok)throw Error('无法读取当前目录的 Markdown 文件');
+  return response.text();
+ }
+ window.nativeFolder=async()=>{
+  const names:string[]=JSON.parse(await request('/list'));
+  const files=names.map((name,id)=>({
+   name,kind:'file',native:true,
+   async getFile(){return new File([await request('/read/'+id)],name,{lastModified:0});}
+  }));
+  return {native:true,async *values(){yield* files;}};
+ };
+ setInterval(()=>void request('/ping').catch(()=>{}),20000);
+ window.addEventListener('pagehide',()=>navigator.sendBeacon('/close',token));
 }

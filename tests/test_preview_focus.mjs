@@ -94,7 +94,7 @@ test('Standalone Chrome: mouse selection, Backspace and Enter never outline the 
     await send('Page.addScriptToEvaluateOnNewDocument',{source:
       "if(location.protocol==='file:')window.showDirectoryPicker=async opts=>{window.pickerOpts=opts;window.attempt=(window.attempt||0)+1;throw new DOMException('Blocked',window.attempt===1?'SecurityError':'AbortError')};"+
       "localStorage.setItem('md_editor_help_shown','true');if(location.protocol==='file:')localStorage.setItem('md_editor_filename','笔记.markdown');if(location.protocol==='file:')localStorage.setItem('md_editor_content',"+JSON.stringify(source)+");"});
-    await send('Page.navigate',{url:pathToFileURL(resolve('dist/markdown-editor.html')).href});
+    await send('Page.navigate',{url:pathToFileURL(resolve('.compat/markdown-editor.html')).href});
     let ready=false;
     for(let i=0;i<120;i++){
       ready=await evaluate("!!document.querySelector('#preview table td') && document.readyState==='complete'");

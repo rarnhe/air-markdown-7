@@ -24,49 +24,56 @@ function ok(type:string,body:Payload):HttpResponse{
  * supplied by the browser. The export-only dependency payload is separate from the page. */
 export function createApplication(){
  const fs=createNodeFilePort(), deps=join(ROOT,'node_modules');
- const routes=new Map<string,HttpResponse>();
+ const routes=new Map<string,()=>HttpResponse>();
+ function lazy(path:string,load:()=>HttpResponse){
+  let cached:HttpResponse|undefined;
+  routes.set(path,()=>cached??=load());
+ }
  let html=fs.readText(join(ASSETS,'index.html'));
  for(const [cdn,url,file,mime] of vendors){
+  if(fs.stat(join(deps,file))!=='file')throw Error('Missing dependency: '+file+'. Run npm ci.');
   // Replace only the FIRST occurrence (the page resource, not the export template).
   const anchor=cdn.endsWith('.css')?'href="'+cdn+'"':'src="'+cdn+'"';
   if(!html.includes(anchor))throw Error('Missing page resource: '+url);
   html=html.replace(anchor,anchor.replace(cdn,url));
-  routes.set(url,ok(mime,{kind:'bytes',data:fs.readBytes(join(deps,file),16*1024*1024)}));
+  lazy(url,()=>ok(mime,{kind:'bytes',data:fs.readBytes(join(deps,file),16*1024*1024)}));
  }
  const fonts=join(deps,'katex','dist','fonts');
  for(const entry of fs.listEntries(fonts)){
   const m=/^[\w.-]+\.(woff2?|ttf)$/.exec(entry.name);
   if(entry.kind!=='file'||!m)continue;
-  routes.set('/vendor/fonts/'+entry.name,ok('font/'+m[1],{kind:'bytes',data:fs.readBytes(join(fonts,entry.name),1024*1024)}));
+  lazy('/vendor/fonts/'+entry.name,()=>ok('font/'+m[1],{kind:'bytes',data:fs.readBytes(join(fonts,entry.name),1024*1024)}));
  }
  const css=fs.readText(join(deps,'katex','dist','katex.min.css'));
  for(const m of css.matchAll(/url\((fonts\/[\w.-]+)\)/g)){
   if(!routes.has('/vendor/'+m[1]))throw Error('Missing KaTeX font: '+m[1]);
  }
  for(const name of ['i18n','workspace']){
-  routes.set('/'+name+'.js',ok(javascript,text(compileBrowserScript(join(ROOT,'src','core',name+'.ts')))));
+  lazy('/'+name+'.js',()=>ok(javascript,text(compileBrowserScript(join(ROOT,'src','core',name+'.ts')))));
  }
  // Exported documents must remain usable after the editor server exits.
  // Build the KaTeX export dependencies separately, fetched only on export.
+ lazy('/export-katex.json',()=>{
  const offlineCss=css.replace(/url\((fonts\/[\w.-]+)\)/g,(_match,file:string)=>{
   const data=fs.readBytes(join(deps,'katex','dist',file),1024*1024);
   return 'url(data:font/'+file.split('.').pop()+';base64,'+Buffer.from(data).toString('base64')+')';
  });
- routes.set('/export-katex.json',json({css:offlineCss,scripts:[
+ return json({css:offlineCss,scripts:[
   fs.readText(join(deps,'katex','dist','katex.min.js')),
   fs.readText(join(deps,'katex','dist','contrib','auto-render.min.js'))
- ]}));
+ ]});
+ });
  html=html.replace('</head>','<meta name="markdown-editor-node" content="1">\n</head>');
  const page=ok('text/html; charset=utf-8',text(html));
- routes.set('/',page);routes.set('/index.html',page);
+ lazy('/',()=>page);lazy('/index.html',()=>page);
  // The original icon is an inline SVG data URL; no favicon route is necessary.
  const handle:HttpHandler=req=>{
   if(req.method!=='GET'&&req.method!=='HEAD')return json({error:'Method not allowed'},405);
   const path=req.url.split('?')[0];
   if(path==='/health')return json({ready:true,protocol:1});
-  return routes.get(path)??json({error:'Not found'},404);
+  return routes.get(path)?.()??json({error:'Not found'},404);
  };
- return {handle,server:createNodeHttpServer(handle)};
+ return {handle,paths:[...routes.keys()],get server(){return createNodeHttpServer(handle)}};
 }
 
 function parseArgs(args:string[]){

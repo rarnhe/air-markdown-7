@@ -27,6 +27,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm audit --omit=dev
+      - run: npm run build
       - name: Verify installed Chrome
         run: google-chrome --version
       - name: Full tests and report
@@ -40,12 +42,12 @@ jobs:
           name: test-report-ubuntu
           path: test_report.md
           if-no-files-found: error
-      - name: Upload compatibility build
+      - name: Upload native scripts
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: historical-offline-html
-          path: dist/markdown-editor.html
+          name: native-dist
+          path: dist/*.js
           if-no-files-found: error
 
   node-host:
@@ -76,8 +78,10 @@ jobs:
           {
             echo "Commit: $(git rev-parse HEAD)"
             node --version
-            npm run typecheck
-            node --test tests/test_node_host.mjs
+            npm run typecheck || exit 1
+            npm run build || exit 1
+            node tests/native.mjs || exit 1
+            node --test tests/test_node_host.mjs || exit 1
             echo 'Result: PASS'
           } | tee host-report.txt
       - name: Upload host report
@@ -103,6 +107,11 @@ jobs:
         with:
           pattern: '*report*'
           path: reports
+      - uses: actions/download-artifact@v4
+        if: needs.browser.result == 'success'
+        with:
+          name: native-dist
+          path: dist
       - name: Aggregate same-commit evidence
         id: aggregate
         shell: bash
@@ -142,6 +151,10 @@ jobs:
           remote=$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)
           if [[ "$remote" != "$SHA" ]]; then echo 'Branch advanced; report retained as artifact'; exit 0; fi
           git add test_report.md
+          if grep -Fq -- '- Aggregate: **PASS**' test_report.md; then
+            chmod +x dist/AirMarkdown7_osascript.js
+            git add dist/AirMarkdown7_*.js
+          fi
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {Script} from 'node:vm';
-const html=readFileSync('dist/markdown-editor.html','utf8');
+const html=readFileSync('.compat/markdown-editor.html','utf8');
 assert.doesNotMatch(html,/<script\b[^>]*\bsrc\s*=/i);
 assert.doesNotMatch(html,/<link\b[^>]*\bhref=["']https?:/i);
 assert.match(html,/data:font\/woff2;base64,/);

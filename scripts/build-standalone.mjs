@@ -59,6 +59,6 @@ const licenses=['marked','katex','mermaid','dom-to-image-more'].map(name=>{
   throw new Error('Missing license '+name);
 }).join('\n\n');
 replace('</head>','<script type="text/plain" id="offline-licenses">'+safe(licenses)+'</script>\n</head>');
-mkdirSync('dist',{recursive:true});
-writeFileSync('dist/markdown-editor.html',html);
+mkdirSync('.compat',{recursive:true});
+writeFileSync('.compat/markdown-editor.html',html);
 console.log('Standalone HTML bytes:',Buffer.byteLength(html));

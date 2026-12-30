@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 
 const html = readFileSync('assets/index.html', 'utf8');
-const i18n = compileBrowserScript('src/core/i18n.ts');
+const i18n = readFileSync('src/core/i18n.ts','utf8');
 
 test('standalone HTML editor and companion i18n.js exist', () => {
   assert.match(html, /<textarea id="editor"/);
@@ -32,7 +32,7 @@ test('translations remain available in all 10 existing languages', () => {
 
 test('Node MVP dependencies are pinned; legacy browser scripts have one TS source each', () => {
   const pkg=JSON.parse(readFileSync('package.json','utf8'));
-  assert.deepEqual(pkg.dependencies,{'dom-to-image-more':'3.5.0',katex:'0.16.9',marked:'15.0.12',mermaid:'10.9.3'});
+  assert.deepEqual(pkg.dependencies,{'dom-to-image-more':'3.5.0',katex:'0.19.5',marked:'15.0.12',mermaid:'13.0.0',typescript:'5.9.3'});
   assert.ok(existsSync('package-lock.json'));
   for(const name of ['i18n','workspace']){
     assert.equal(existsSync('assets/'+name+'.js'), false);
@@ -945,7 +945,7 @@ test('main inline JavaScript and translations parse without new runtime dependen
   assert.ok(first>0 && last>first);
   const source=html.slice(first+'  <script>'.length,last);
   assert.doesNotThrow(()=>new vm.Script(source,{filename:'markdown-editor.html'}));
-  assert.doesNotThrow(()=>new vm.Script(i18n,{filename:'i18n.js'}));
+  assert.doesNotThrow(()=>new vm.Script(compileBrowserScript('src/core/i18n.ts'),{filename:'i18n.js'}));
 });
 
 test('format tools and More remain on one row even at very narrow widths', () => {

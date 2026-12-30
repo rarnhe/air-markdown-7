@@ -23,9 +23,12 @@ export function createNodeFilePort():FilePort{
  };
 }
 
-// Node 24 strips erasable TypeScript syntax without wrapping the classic script
-// in a module: index.html intentionally still shares its global lexical scope.
-import {stripTypeScriptTypes} from 'node:module';
+import ts from 'typescript';
 export function compileBrowserScript(path:string):string{
- return stripTypeScriptTypes(createNodeFilePort().readText(path),{mode:'strip'});
+ const result=ts.transpileModule(createNodeFilePort().readText(path),{
+  compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None,newLine:ts.NewLineKind.LineFeed},
+  reportDiagnostics:true
+ });
+ if(result.diagnostics?.length)throw Error(ts.flattenDiagnosticMessageText(result.diagnostics[0].messageText,' '));
+ return result.outputText;
 }
