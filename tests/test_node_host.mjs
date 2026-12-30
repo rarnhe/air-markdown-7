@@ -12,7 +12,7 @@ import {createNodeFilePort,compileBrowserScript} from '../src/adapters/node-fs.t
 test('src layout matches the exact requested file list; assets contain only index.html',()=>{
  const actual=readdirSync('src',{recursive:true,withFileTypes:true}).filter(e=>e.isFile()).map(e=>join(e.parentPath,e.name).replaceAll('\\','/')).sort();
  const expected=[
-  'adapters/activex-fs.ts','adapters/activex-http-source.ts','adapters/activex-http.ts',
+  'adapters/activex-fs.ts','adapters/activex-http.ts',
   'adapters/cocoa-fs.ts','adapters/cocoa-http.ts','adapters/node-fs.ts','adapters/node-http.ts',
   'core/i18n.ts','core/workspace.ts','hosts/jxa.ts','hosts/node.ts','hosts/wsh-legacy.js','hosts/wsh.ts',
   'ports/file-port.ts','ports/http-port.ts'
