@@ -1,5 +1,8 @@
 name: Host feasibility
-on: [pull_request]
+on:
+  pull_request:
+    paths-ignore:
+      - test_report.md
 permissions:
   contents: read
 jobs:
@@ -133,6 +136,6 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add test_report.md
-          git commit -m "Record host evidence for $SHA"
+          git commit -m "Record host evidence for $SHA [skip ci]"
           gh auth setup-git
           git push origin "HEAD:refs/heads/$BRANCH"
