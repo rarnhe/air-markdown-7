@@ -1,0 +1,21 @@
+{
+  "name": "air-markdown-7",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "tsc --noEmit && node --test tests/*.mjs",
+    "build": "node scripts/build.mjs",
+    "start": "node src/host/node.ts"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "acorn": "8.19.2",
+    "esbuild": "0.25.12",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3"
+  }
+}

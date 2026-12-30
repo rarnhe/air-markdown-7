@@ -1,0 +1,136 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
+import { once } from "node:events";
+import {
+  mkdtempSync,
+  copyFileSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { createServer } from "node:net";
+import { service } from "../src/core/server.ts";
+import { resources } from "../scripts/resources.mjs";
+test("session, origin, host, expiry, cancellation and failure", () => {
+  let now = 0,
+    writes = 0,
+    dir = "first";
+  const app = service(
+    "localhost",
+    "id",
+    {},
+    {
+      pick: () => dir,
+      createAndRead(d) {
+        assert.equal(d, "first");
+        writes++;
+        throw Error("private");
+      },
+    },
+    () => now,
+  );
+  const send = (path, options = {}) =>
+    app.handle({
+      method: "POST",
+      path: "/v1/" + path,
+      body: "id\nx",
+      host: "localhost",
+      origin: "http://localhost",
+      ...options,
+    });
+  assert.equal(send("create").status, 409);
+  assert.equal(send("open").status, 200);
+  assert.equal(send("open").status, 409);
+  assert.equal(send("select").status, 200);
+  dir = "";
+  assert.equal(send("select").status, 409);
+  for (const bad of [
+    { host: "elsewhere" },
+    { origin: "null" },
+    { body: "bad\nx" },
+    { path: "/missing" },
+  ])
+    assert.ok(send("create", bad).status >= 400);
+  assert.equal(writes, 0);
+  assert.equal(send("create").data, "IO");
+  assert.equal(writes, 1);
+  now = 120001;
+  assert.ok(app.expired());
+  assert.equal(send("create").status, 403);
+});
+const hosts = ["node"];
+if (process.platform === "win32") hosts.push("cscript");
+if (process.platform === "darwin") hosts.push("osascript");
+for (const host of hosts)
+  test(
+    host + " isolated loopback, resources, 3 MiB UTF-8, exit",
+    { timeout: 60000 },
+    async (t) => {
+      const cwd = mkdtempSync(join(tmpdir(), "测试-"));
+      const file = "markdown-editor_" + host + ".js";
+      if (host !== "node") copyFileSync("dist/" + file, join(cwd, file));
+      const child = spawn(
+        host === "node" ? process.execPath : host,
+        host === "node"
+          ? [resolve("src/host/node.ts"), "--probe"]
+          : host === "cscript"
+            ? ["//Nologo", file, "--probe"]
+            : ["-l", "JavaScript", file, "--probe"],
+        { cwd, stdio: ["ignore", "pipe", "inherit"] },
+      );
+      const exit = once(child, "exit");
+      t.after(async () => {
+        if (child.exitCode === null) child.kill();
+        await exit;
+        rmSync(cwd, { recursive: true, force: true });
+      });
+      const lines = createInterface({ input: child.stdout });
+      const [line] = await Promise.race([
+        once(lines, "line"),
+        exit.then(() => {
+          throw Error("startup failed");
+        }),
+      ]);
+      assert.match(line, /^http:\/\/127\.0\.0\.1:\d+\/#/);
+      const url = new URL(line);
+      const get = (path) => fetch(url.origin + path);
+      const post = (action, data = "") =>
+        fetch(url.origin + "/v1/" + action, {
+          method: "POST",
+          headers: { Origin: url.origin },
+          body: url.hash.slice(1) + "\n" + data,
+        });
+      assert.equal(await (await get("/ready")).text(), "v1");
+      assert.equal((await get("/package.json")).status, 404);
+      for (const [path, asset] of Object.entries(await resources())) {
+        const r = await get(path);
+        assert.equal(r.headers.get("content-type"), asset.mime);
+        assert.ok(
+          Buffer.from(await r.arrayBuffer()).equals(
+            Buffer.from(asset.data, asset.binary ? "base64" : "utf8"),
+          ),
+          path,
+        );
+      }
+      assert.equal((await post("open")).status, 200);
+      assert.equal((await post("select")).status, 200);
+      const data = "# 你好 🌱\r\n" + "abc中".repeat(524288);
+      const result = await post("create", data);
+      assert.equal(result.status, 200);
+      assert.ok((await result.text()) === data);
+      assert.equal((await post("create", "again")).status, 409);
+      const files = readdirSync(cwd).filter((f) => f !== file);
+      assert.equal(files.length, 1);
+      assert.match(files[0], /^验证-\d+.md$/);
+      assert.ok(readFileSync(join(cwd, files[0]), "utf8") === data);
+      assert.equal((await post("close")).status, 200);
+      assert.equal((await exit)[0], 0);
+      const listener = createServer().listen(Number(url.port), "127.0.0.1");
+      await once(listener, "listening");
+      listener.close();
+    },
+  );

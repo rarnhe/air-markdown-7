@@ -1,0 +1,28 @@
+body {
+  font: 16px system-ui;
+  color: #17382e;
+  background: #f5faf8;
+}
+main {
+  margin: 8vh auto;
+  width: min(90%, 760px);
+}
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 1rem;
+  font: 16px monospace;
+  border: 1px solid #a5bcb6;
+  border-radius: 8px;
+}
+button {
+  margin-top: 1em;
+  padding: 0.8em;
+  background: #14644f;
+  color: white;
+  border: none;
+  border-radius: 6px;
+}
+button:disabled {
+  opacity: 0.5;
+}
