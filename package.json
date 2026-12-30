@@ -16,8 +16,14 @@
   "devDependencies": {
     "@types/node": "24.19.5",
     "acorn": "8.19.2",
+    "dom-to-image-more": "3.5.0",
     "esbuild": "0.25.12",
+    "katex": "0.16.9",
+    "marked": "15.0.12",
+    "mermaid": "10.9.3",
+    "parse5": "7.3.0",
     "playwright-core": "1.56.1",
+    "postcss": "8.5.6",
     "prettier": "3.10.3",
     "typescript": "5.9.3"
   }

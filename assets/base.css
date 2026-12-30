@@ -1,28 +1,188 @@
-body {
-  font: 16px system-ui;
-  color: #17382e;
-  background: #f5faf8;
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
-main {
-  margin: 8vh auto;
-  width: min(90%, 760px);
+::selection {
+  background: var(--accent-soft);
+  color: var(--text);
 }
-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 1rem;
-  font: 16px monospace;
-  border: 1px solid #a5bcb6;
-  border-radius: 8px;
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
 }
-button {
-  margin-top: 1em;
-  padding: 0.8em;
-  background: #14644f;
-  color: white;
-  border: none;
-  border-radius: 6px;
+/* SVG 图标基线对齐 */
+.icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-button:disabled {
-  opacity: 0.5;
+.icon-sm { width: 14px; height: 14px; }
+.icon-lg { width: 18px; height: 18px; }
+
+/* Toolbar stays on one row. The actual toolbar width, not screen breakpoints,
+   determines which original controls move into the overflow menu. */
+.editor-toolbar {
+  display: flex; align-items: center; justify-content: flex-start; gap: 5px;
+  padding: 8px 12px; background: var(--panel-bg); border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow-sm); flex-wrap: nowrap; position: relative; z-index: 10;
+  min-width: 0; overflow: visible;
+}
+.editor-toolbar button, .editor-toolbar label {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 6px 8px; border: none; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-secondary); font-size: 12px;
+  font-weight: 500; cursor: pointer; user-select: none; white-space: nowrap;
+}
+.editor-toolbar button:hover, .editor-toolbar label:hover {
+  background: var(--surface-hover); color: var(--accent);
+}
+.editor-toolbar input[type="file"] { display: none; }
+.editor-toolbar .format-group, .editor-toolbar .more-actions {
+  display: flex; align-items: center; gap: 3px; padding: 4px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); flex-wrap: nowrap; flex-shrink: 0;
+}
+.editor-toolbar .format-group { flex: 0 0 auto; min-width: 0; }
+.editor-toolbar .format-group > button,
+.editor-toolbar .format-group > .dropdown { flex-shrink: 0; }
+.editor-toolbar .toolbar-utilities {
+  display: flex; align-items: center; gap: 3px; flex: 0 0 auto; min-width: 0;
+}
+.editor-toolbar .more-actions { flex: 0 0 auto; }
+.editor-toolbar .more-actions[hidden] { display: none; }
+#more-toggle { font-size: 23px; line-height: 16px; font-weight: 700; padding: 5px 9px; min-width: 35px; }
+#more-dropdown > .dropdown-menu { left: auto; right: 0; min-width: 152px; overflow: visible; }
+#more-menu > button.dropdown-item, #more-menu > label.dropdown-item,
+#more-menu > .dropdown > button {
+  display: flex; width: 100%; justify-content: flex-start;
+  text-align: left; font-size: 13px; padding: 9px 12px;
+}
+#more-menu > .dropdown { display: flex; width: 100%; }
+/* All overflow entries: icon, text and optional chevron align consistently left. */
+#more-menu > .dropdown > button {
+  justify-content: flex-start; text-align: left; gap: 8px;
+}
+#more-menu > .dropdown > button .view-overflow-chevron { margin-left: auto; }
+#more-menu > #view-dropdown > .dropdown-menu,
+#more-menu > #export-dropdown > .dropdown-menu {
+  top: 0; left: auto; right: calc(100% + 6px); margin-top: 0;
+}
+#toolbar-utilities > button,
+#toolbar-utilities > label { display: inline-flex; }
+#toolbar-utilities .view-overflow-chevron { display: none; }
+#more-menu .view-inline-chevron { display: none; }
+#more-menu .view-overflow-chevron { display: inline; }
+/* Only when every secondary action is tucked away, compress formatting labels. */
+.editor-toolbar.format-compact .format-group > button span { display: none; }
+.editor-toolbar.format-compact .format-group > button span[data-i18n="codeBlock"] { display: inline; }
+/* Ultra-narrow windows can horizontally scroll the format area; ⋮ stays beside it. */
+.editor-toolbar.format-scroll .format-group {
+  flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: thin;
+}
+/* Match the scrollable group's outer height, including its scrollbar.
+   Keep the overflow menu outside the scroll container. */
+.editor-toolbar.format-scroll .more-actions { align-self: stretch; }
+.editor-toolbar.format-scroll #more-dropdown { align-self: stretch; }
+.editor-toolbar.format-scroll #more-toggle { align-self: stretch; }
+.dropdown {
+  position: relative;
+  display: inline-flex;
+}
+.dropdown-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 8px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+  min-width: 180px;
+  display: none;
+  flex-direction: column;
+  z-index: 100;
+  overflow: hidden;
+  padding: 6px;
+  animation: menuIn .2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.dropdown-menu.show {
+  display: flex;
+}
+.dropdown-item {
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  transition: background .15s ease, color .15s ease;
+  white-space: nowrap;
+}
+.dropdown-item:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.editor-toolbar .divider { width: 1px; height: 18px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
+.editor-toolbar button {
+  padding: 5px;
+  border-radius: var(--radius-sm);
+}
+.editor-toolbar button svg.icon {
+  width: 15px;
+  height: 15px;
+}
+.editor-toolbar button b,
+.editor-toolbar button i,
+.editor-toolbar button u,
+.editor-toolbar button s {
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+}
+/* 表格选择器 */
+.table-selector-menu {
+  padding: 12px;
+  min-width: auto;
+}
+.table-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 22px);
+  grid-template-rows: repeat(8, 22px);
+  gap: 3px;
+}
+.table-grid-cell {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  background: var(--panel-bg);
+  transition: background .1s ease, border-color .1s ease;
+}
+.table-grid-cell:hover,
+.table-grid-cell.active {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.table-size-label {
+  text-align: center;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
 }

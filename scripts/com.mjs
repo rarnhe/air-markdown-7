@@ -1,58 +1,26 @@
 import { createHash } from "node:crypto";
-import { writeFileSync, readFileSync, mkdtempSync } from "node:fs";
-import { execFileSync } from "node:child_process";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-export async function components() {
-  const url =
-    "https://raw.githubusercontent.com/rarnhe/faci-not-fancy/b7726d2187712193e3c4a2c8dce4e296d242a0c5/src/adapters/activex-http-source.ts";
-  const response = await fetch(url);
-  if (!response.ok) throw Error("COM HTTP " + response.status);
-  const source = await response.text();
+import { readFileSync } from "node:fs";
+
+// Extracted from the verified cscript artifact of Actions 52702320436.
+// Compare the canonical JSON so Git line-ending conversion is harmless.
+export function components() {
+  const values = JSON.parse(
+    readFileSync(new URL("./com-amd64.json", import.meta.url), "utf8"),
+  );
   if (
-    createHash("sha256").update(source).digest("hex") !==
-    "b524a09ad6ad5cd040c81e021863d4d876f2a078c4349b289817456acba38433"
+    createHash("sha256").update(JSON.stringify(values)).digest("hex") !==
+    "8824ae8bdcd159bf20d04e3b8a699067e8295b61d4cc42e60abc65d6a43b688b"
   )
-    throw Error("COM source mismatch");
-  const cwd = mkdtempSync(join(tmpdir(), "com-"));
-  const file = join(cwd, "transport.ts");
-  writeFileSync(file, source);
-  const { pathToFileURL } = await import("node:url");
-  const lib = await import(pathToFileURL(file).href);
-  const base = "WshHttpServer";
-  writeFileSync(join(cwd, base + ".cs"), lib.WSH_HTTP_CSHARP_SOURCE);
-  writeFileSync(join(cwd, base + ".il"), lib.buildWshHttpIlSource("amd64"));
-  writeFileSync(
-    join(cwd, base + ".manifest"),
-    lib.buildWshHttpManifest("amd64"),
-  );
-  const fw = join(
-    process.env.SystemRoot,
-    "Microsoft.NET",
-    "Framework64",
-    "v4.0.30319",
-  );
-  execFileSync(
-    join(fw, "csc.exe"),
-    [
-      "/noconfig",
-      "/target:library",
-      "/platform:x64",
-      "/r:System.dll",
-      "/out:" + base + ".core.dll",
-      base + ".cs",
-    ],
-    { cwd, stdio: "inherit" },
-  );
-  execFileSync(
-    join(fw, "ilasm.exe"),
-    ["/dll", "/pe64", "/x64", "/out:" + base + ".dll", base + ".il"],
-    { cwd, stdio: "inherit" },
-  );
-  return Object.fromEntries(
-    [".core.dll", ".dll", ".manifest"].map((ext) => [
-      base + ext,
-      readFileSync(join(cwd, base + ext), "base64"),
-    ]),
-  );
+    throw Error("COM integrity check failed: restore scripts/com-amd64.json");
+  for (const name of ["WshHttpServer.dll", "WshHttpServer.core.dll"]) {
+    const pe = Buffer.from(values[name], "base64");
+    const offset = pe.readUInt32LE(60);
+    if (
+      pe.toString("ascii", 0, 2) !== "MZ" ||
+      pe.readUInt32LE(offset) !== 0x4550 ||
+      pe.readUInt16LE(offset + 4) !== 0x8664
+    )
+      throw Error("Wrong COM architecture: " + name);
+  }
+  return values;
 }

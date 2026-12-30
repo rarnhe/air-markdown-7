@@ -42,6 +42,7 @@ function scope(path) {
     node: "node",
     browser: "browser",
     worker: "worker",
+    export: "browser",
   }[file.split(".")[0]];
 }
 const globals = {
@@ -88,17 +89,14 @@ export function inspect(root, path, source, options) {
     true,
   );
   function dependency(spec) {
-    if (
-      path === "scripts/com.mjs" &&
-      spec?.getText(ast) === "pathToFileURL(file).href"
-    )
-      return;
     if (!spec || !ts.isStringLiteralLike(spec))
       throw Error("Nonliteral dependency: " + path);
     const name = spec.text;
     if (
       path.startsWith("scripts/") &&
-      ["typescript", "esbuild", "acorn", "playwright-core"].includes(name)
+      ["typescript", "esbuild", "acorn", "parse5", "playwright-core"].includes(
+        name,
+      )
     )
       return;
     if (
@@ -206,7 +204,11 @@ export function checkArchitecture(root = resolve(import.meta.dirname, "..")) {
         continue;
       }
       if (d === "assets") continue;
-      if (d === "src" && !path.endsWith(".ts"))
+      if (
+        d === "src" &&
+        !path.endsWith(".ts") &&
+        path !== "src/adapter/browser-editor.js"
+      )
         throw Error("Unexpected source: " + path);
       if (/\.[cm]?[jt]s$/.test(path))
         inspect(root, path, readFileSync(full, "utf8"), options);

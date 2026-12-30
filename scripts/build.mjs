@@ -1,3 +1,4 @@
+import { validate } from "./validate.mjs";
 import { createHash } from "node:crypto";
 import { build } from "esbuild";
 import ts from "typescript";
@@ -8,6 +9,21 @@ import { components } from "./com.mjs";
 import { checkArchitecture, checkRuntime } from "./architecture.mjs";
 checkArchitecture();
 const assets = await resources(checkRuntime);
+validate(assets);
+// Native hosts serve pre-encoded browser bytes without passing them through
+// the legacy TypeScript compiler or its string literal transformations.
+const payload = Object.fromEntries(
+  Object.entries(assets).map(([path, r]) => [
+    path,
+    {
+      ...r,
+      binary: true,
+      data: r.binary ? r.data : Buffer.from(r.data).toString("base64"),
+    },
+  ]),
+);
+const prefix = "var ASSETS=" + JSON.stringify(payload) + ";\n";
+
 const dev = await build({
   entryPoints: ["src/host/node.ts"],
   platform: "node",
@@ -43,7 +59,8 @@ function save(name, code) {
   writeFileSync("dist/markdown-editor_" + name + ".js", code);
 }
 const mac =
-  (await compile("osascript", { ASSETS: ascii(assets) })) +
+  prefix +
+  (await compile("osascript", {})) +
   "\nfunction run(args){return editor.run(args)}";
 save("osascript", mac);
 save(
@@ -51,10 +68,8 @@ save(
   (await compile("automator", { SERVICE: ascii(mac) })) +
     "\nfunction run(input,parameters){return editor.run(input,parameters)}",
 );
-const windows = process.platform === "win32";
-const binaries = windows ? await components() : {};
+const binaries = components();
 const code = await compile("wsh", {
-  ASSETS: ascii(assets),
   COMPONENTS: ascii(binaries),
   CACHE_ID: ascii(
     createHash("sha256")
@@ -69,5 +84,4 @@ const legacy = ts.transpileModule(code, {
 parse(legacy, { ecmaVersion: 3 });
 if (/[^\x00-\x7f]|Object\.(?:defineProperty|create)|\bPromise\b/.test(legacy))
   throw Error("WSH incompatible");
-if (windows) save("cscript", legacy);
-else console.log("cscript packaging requires Windows x64");
+save("cscript", prefix + legacy);

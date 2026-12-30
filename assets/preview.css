@@ -1,0 +1,142 @@
+/* Markdown 预览样式 */
+.preview-content h1, .preview-content h2, .preview-content h3,
+.preview-content h4, .preview-content h5, .preview-content h6 {
+  margin-top: 48px;
+  margin-bottom: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+.preview-content h1 { font-size: 2.25em; font-weight: 700; letter-spacing: -0.02em; }
+.preview-content h2 { font-size: 1.75em; }
+.preview-content h3 { font-size: 1.4em; }
+.preview-content h4 { font-size: 1.15em; }
+.preview-content p { margin: 0 0 20px; color: var(--text); }
+.preview-content a { color: var(--accent); text-decoration: none; }
+.preview-content a:hover { text-decoration: underline; }
+.preview-content ul, .preview-content ol { margin: 0 0 20px; padding-left: 1.8em; }
+.preview-content li { margin: 6px 0; }
+.preview-content code {
+  background: var(--surface);
+  padding: 3px 7px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  color: var(--accent);
+}
+.preview-content pre {
+  background: var(--code-bg);
+  color: var(--code-text);
+  padding: 18px 22px;
+  border-radius: var(--radius);
+  overflow-x: auto;
+  margin: 0 0 20px;
+  box-shadow: var(--shadow-sm);
+}
+.preview-content pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font-size: 0.9em;
+}
+/* Reference f24c85a: optional fenced-code language note in the top-right. */
+.preview-content pre { position: relative; }
+.preview-content pre[data-language]:not([data-language=""])::before {
+  content: attr(data-language);
+  position: absolute;
+  top: 6px;
+  right: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.preview-content blockquote {
+  margin: 0 0 20px;
+  padding: 10px 24px;
+  border-left: 3px solid var(--text-muted);
+  background: transparent;
+  color: var(--text-muted);
+  font-style: italic;
+  font-size: 0.95em;
+}
+/* One continuous rounded perimeter. Cells only own interior grid lines. */
+.preview-content table {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border);
+  width: 100%;
+  margin-bottom: 20px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.preview-content .mermaid {
+  margin: 0 0 20px;
+  text-align: center;
+}
+.preview-content .mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+.preview-content th, .preview-content td {
+  border: 0;
+  padding: 10px 14px;
+  text-align: left;
+}
+.preview-content tr > :is(th, td) + :is(th, td) {
+  border-left: 1px solid var(--border);
+}
+.preview-content tr + tr > :is(th, td),
+.preview-content :is(thead, tbody) + :is(tbody, tfoot) > tr:first-child > :is(th, td) {
+  border-top: 1px solid var(--border);
+}
+@media screen {
+  /* The read-only scroll container can receive Copy and keyboard scrolling.
+     Do not draw a focus ring around the entire pane. */
+  #preview { outline: none; }
+  #preview table { cursor: cell; user-select: none; }
+  #preview table.table-fully-selected { border-color: var(--accent); }
+  #preview table.table-fully-selected [data-selection-edges]::after { content: none; }
+  #preview [data-selection-edges] {
+    position: relative;
+    background: #d9d9d9;
+    color: #222;
+  }
+  #preview .table-anchor { background: #fff; }
+  #preview [data-selection-edges]::after {
+    content: "";
+    position: absolute;
+    /* Bridge interior grid lines, keeping the painted edges inside the cell. */
+    inset: -1px;
+    pointer-events: none;
+    border: 0 solid var(--accent);
+  }
+  #preview [data-selection-edges~="top"]::after { top: 0; border-top-width: 1px; }
+  #preview [data-selection-edges~="bottom"]::after { bottom: 0; border-bottom-width: 1px; }
+  #preview [data-selection-edges~="left"]::after { left: 0; border-left-width: 1px; }
+  #preview [data-selection-edges~="right"]::after { right: 0; border-right-width: 1px; }
+  /* Follow the table clip only at its physical corners. */
+  #preview table > :first-child > tr:first-child > [data-selection-edges]:first-child::after {
+    border-top-left-radius: var(--radius-sm);
+  }
+  #preview table > :first-child > tr:first-child > [data-selection-edges]:last-child::after {
+    border-top-right-radius: var(--radius-sm);
+  }
+  #preview table > :last-child > tr:last-child > [data-selection-edges]:first-child::after {
+    border-bottom-left-radius: var(--radius-sm);
+  }
+  #preview table > :last-child > tr:last-child > [data-selection-edges]:last-child::after {
+    border-bottom-right-radius: var(--radius-sm);
+  }
+}
+.preview-content th { background: var(--surface); font-weight: 600; color: var(--text); }
+.preview-content img { max-width: 100%; height: auto; border-radius: var(--radius); box-shadow: var(--shadow); }
+[data-theme="dark"] .preview-content img { opacity: 0.95; }
+.preview-content hr {
+  border: none;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border), transparent);
+  margin: 40px 0;
+}

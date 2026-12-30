@@ -78,7 +78,7 @@ for (const ui of [false, true])
         (ui
           ? " 3 MiB multiline UI save and close"
           : " isolated loopback, resources, 3 MiB UTF-8, exit"),
-      { timeout: 60000 },
+      { timeout: 150000 },
       async (t) => {
         const cwd = mkdtempSync(join(tmpdir(), "测试-"));
         const file = "markdown-editor_" + host + ".js";
@@ -103,7 +103,7 @@ for (const ui of [false, true])
         const exit = once(child, "exit");
         const watchdog = setTimeout(() => {
           if (child.exitCode === null) child.kill();
-        }, 45000);
+        }, 135000);
         t.after(() => clearTimeout(watchdog));
         t.after(async () => {
           if (child.exitCode === null) child.kill();
@@ -149,21 +149,102 @@ for (const ui of [false, true])
               : { channel: "chrome" },
           );
           t.after(() => browser.close());
-          const page = await browser.newPage();
+          const page = await browser.newPage({
+            locale: "zh-CN",
+            viewport: { width: 1440, height: 900 },
+          });
+          const errors = [],
+            external = [];
+          page.on("pageerror", (e) => errors.push(e.message));
+          await page.route("**/*", (route) => {
+            const target = new URL(route.request().url());
+            if (
+              target.protocol.startsWith("http") &&
+              target.origin !== url.origin
+            ) {
+              external.push(target.hostname);
+              return route.abort();
+            }
+            return route.continue();
+          });
           await page.addInitScript(() => {
             delete window.showDirectoryPicker;
           });
           await page.goto(url.href);
+          await page.waitForSelector("body[data-ready=true]");
           assert.equal(new URL(page.url()).hash, "");
-          await page.locator("textarea").fill("中文输入");
-          await page.locator("textarea").evaluate((field, value) => {
+          const field = page.locator("#editor");
+          assert.equal(
+            await page.locator("html").getAttribute("lang"),
+            "zh-CN",
+          );
+          assert.equal(
+            await page.locator("#lang-menu .dropdown-item").count(),
+            2,
+          );
+          await field.fill("中文输入");
+          await field.selectText();
+          await page.click("[data-click=formatBold]");
+          assert.equal(await field.inputValue(), "**中文输入**");
+          await page.click("#theme-toggle");
+          assert.equal(
+            await page.locator("body").getAttribute("data-theme"),
+            "dark",
+          );
+          await page.click("#lang-trigger");
+          await page.click("#lang-menu .dropdown-item:last-child");
+          assert.equal(await field.inputValue(), "**中文输入**");
+          assert.equal(await page.locator("html").getAttribute("lang"), "en");
+          await page.click("#help-action");
+          await page.locator("#help-body").waitFor();
+          assert.match(
+            await page.locator("#help-body").innerText(),
+            /Markdown editor/,
+          );
+          await page.click("[data-click=closeHelp]");
+          await field.fill("# Air test\n\n$1+2$\n\n|a|b|\n|---|---|\n|1|2|");
+          await page.waitForSelector("#preview table");
+          await page.waitForSelector("#preview .katex");
+          const lang = await page.evaluate(() =>
+            document.fonts.ready.then(() => document.documentElement.lang),
+          );
+          assert.equal(lang, "en");
+          if (host === "node") {
+            for (const type of ["HTML", "Word"]) {
+              await page.click("[data-click=toggleExportMenu]");
+              const pending = page.waitForEvent("download");
+              await page.click("[data-click=export" + type + "]");
+              const download = await pending;
+              const contents = readFileSync(await download.path(), "utf8");
+              assert.ok(contents.includes("Air test"));
+              if (type === "HTML") {
+                assert.ok(!contents.includes("cdn.jsdelivr.net"));
+                const offline = await browser.newPage({ offline: true });
+                await offline.setContent(contents);
+                await offline.locator(".katex").first().waitFor();
+                await offline.close();
+              }
+            }
+          }
+          await page.click("#folder-toggle");
+          await page
+            .getByText("Folder selected.", { exact: false })
+            .first()
+            .waitFor();
+          await field.evaluate((field, value) => {
             field.value = value;
             field.dispatchEvent(new Event("input", { bubbles: true }));
           }, data);
-          await page.click("button");
+          const created = page.waitForResponse((r) =>
+            r.url().endsWith("/v1/create"),
+          );
+          await field.press("Control+s");
+          assert.equal((await created).status(), 200);
           await page
-            .getByText("已从磁盘读回，内容一致")
-            .waitFor({ timeout: 15000 });
+            .getByText("Markdown copy created and verified", { exact: true })
+            .waitFor({ timeout: 20000 });
+          assert.deepEqual(errors, []);
+          assert.deepEqual(external, []);
           await page.goto("about:blank");
         } else {
           const opened = await post("open");

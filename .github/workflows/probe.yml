@@ -37,6 +37,7 @@ jobs:
           name: probe-${{ matrix.os }}
           path: |
             result.txt
+            resources.json
             dist/*.js
   baseline:
     runs-on: ubuntu-latest
@@ -78,7 +79,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: probe-*
-      - name: Verify source and compare both macOS script hashes
+      - name: Verify source and compare all three script hashes
         env:
           SHA: ${{ github.event.pull_request.head.sha }}
           PROBE: ${{ needs.probe.result }}
@@ -98,7 +99,7 @@ jobs:
             grep -E '^[0-9a-f]{64}  dist/' "$file" >> "$GITHUB_STEP_SUMMARY"
           done
           test -f probe-windows-latest/dist/markdown-editor_cscript.js
-          for host in osascript automator; do
+          for host in cscript osascript automator; do
             name="dist/markdown-editor_$host.js"
             cmp "probe-ubuntu-latest/$name" "probe-macos-latest/$name"
             cmp "probe-ubuntu-latest/$name" "probe-windows-latest/$name"
